@@ -5,6 +5,11 @@
 - Both load from one Google Fonts link on every page; shared rules live in `site.css`.
 - **Arabic pages (/ar/):** Tajawal (DM fonts have no Arabic letters)
 
+## The Pilates Room client app (`/pilates-room/app.html`)
+- Same app code as the workout tracker (`tracker/app.js`), switched to The Pilates Room by `window.TK_BRAND` in the page: Chloe's WhatsApp, studio copy, Pilates exercise library (`pilates-room/app/exercises.js`, Reformer moves logged as springs × reps), The Chloe Method journey card, no Tarek videos.
+- Styles: `pilates-room/app/app.css` is GENERATED from `tracker/app.css` by `python3 _tools/build-tpr-app-css.py` (cream & espresso, Cinzel + Montserrat). Edit `pilates-room/app/extra.css` for Pilates-only styling, then re-run the script. Re-run it after any change to `tracker/app.css`.
+- Database: `pilates-room/app-setup.sql` (also at the end of `tracker/schema.sql`). Adds `profiles.studio`: clients who sign in through the Pilates app are tagged `tpr`, and Chloe's coach view lists only them. `tpr_journey()` reads her session count from the check-in / rewards card by matching email.
+
 ## Workout tracker (`/workout-tracker.html`)
 - App code lives in `tracker/` (`app.js`, `app.css`, `exercises.js`, manifest + icons). Database: Supabase project "workout tracker" (Seoul).
 - Sign-in: Google (Supabase Auth). Each user gets a row in `profiles` automatically.

@@ -3,6 +3,21 @@
   'use strict';
   var SUPA_URL = 'https://iwtkphupsobwiaiqvkok.supabase.co';
   var SUPA_KEY = 'sb_publishable_L1RcJTZ1UTT_XocBLPLSYg_tPpPFWbU';
+  /* Brand: one app powers two front doors. /workout-tracker.html = Mr & Mrs Lifestyle (default).
+     /pilates-room/app.html sets window.TK_BRAND for The Pilates Room by Chloe (own clients, colours, copy). */
+  var BR = (function (b) {
+    b = b || {};
+    var c = b.colors || {};
+    return {
+      key: b.key || 'mml', studio: b.studio || null, name: b.name || 'Mr & Mrs Lifestyle',
+      app: b.app || 'Mr & Mrs Lifestyle tracker', wa: b.wa || '971507871515', waName: b.waName || 'Tarek',
+      coaches: b.coaches || 'Tarek or Chloe', site: b.site || 'https://www.mrandmrslifestyle.com/workout-tracker.html',
+      siteShort: b.siteShort || 'mrandmrslifestyle.com/workout-tracker.html', ls: b.ls || 'mm_', videos: b.videos !== false,
+      waitingCopy: b.waitingCopy || null, coachName: b.coachName || null, bookUrl: b.bookUrl || null, noProgCopy: b.noProgCopy || null, journey: !!b.journey,
+      c: { acc: c.acc || '#C9A84C', acc2: c.acc2 || '#E8D08A', acc3: c.acc3 || '#b8943d', line2: c.line2 || '#8fb7e8', ink: c.ink || '#ffffff', tip: c.tip || '#111', tick: c.tick || '#9a9488', legend: c.legend || '#cfc8bb', grid: c.grid || 'rgba(255,255,255,.05)', bar: c.bar || 'rgba(201,168,76,.45)' }
+    };
+  })(window.TK_BRAND);
+  function scoped(q) { return BR.studio ? q.eq('studio', BR.studio) : q; }
   var sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
   });
@@ -10,7 +25,7 @@
   var EX = (window.MM_EXERCISES || []).map(function (e) { return { name: e[0], cat: e[1], m: e[2], type: e[3], how: e[4] }; });
   var EXMAP = {}; EX.forEach(function (e) { EXMAP[e.name] = e; });
   // Free demo videos come from videos.js; the full coach library loads from Supabase for coaches and clients with a programme.
-  var VIDS = JSON.parse(JSON.stringify(window.MM_VIDEOS || {}));
+  var VIDS = BR.videos ? JSON.parse(JSON.stringify(window.MM_VIDEOS || {})) : {};
   async function loadVideos() {
     try {
       var r = await sb.from('exercise_videos').select('exercise,youtube_id,label,sort').order('sort');
@@ -60,8 +75,8 @@
   function r1(n) { return Math.round(n * 10) / 10; }
   function dayName(x) { var t = today(), y = iso(new Date(Date.now() - 864e5)); return x === t ? 'Today' : x === y ? 'Yesterday' : fmtDay(x, { weekday: 'short', day: 'numeric' }); }
   function nf(n) { return Math.round(n).toLocaleString('en-US'); }
-  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function lsGet(k, d) { k = String(k).replace(/^mm_/, BR.ls); try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { k = String(k).replace(/^mm_/, BR.ls); try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function ev(name, p) { try { if (window.gtag) gtag('event', name, p || {}); } catch (e) {} }
   function isCoach() { return S.me && S.me.role === 'coach'; }
   // A workout started from a coach's programme can only be restructured by the coach; your own workouts are yours to edit.
@@ -79,7 +94,7 @@
   function confetti() {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var c = document.createElement('div'); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
-    var cols = ['#C9A84C', '#E8D08A', '#ffffff', '#b8943d'];
+    var cols = [BR.c.acc, BR.c.acc2, BR.c.ink, BR.c.acc3];
     for (var i = 0; i < 40; i++) { var b = document.createElement('i'); b.style.left = Math.random() * 100 + '%'; b.style.background = cols[i % 4]; b.style.animationDelay = Math.random() * 0.4 + 's'; c.appendChild(b); }
     document.body.appendChild(c); setTimeout(function () { c.remove(); }, 2300);
   }
@@ -193,6 +208,7 @@
     }
     if (!me) { $('view').innerHTML = '<div class="tk-empty">We couldn\'t load your profile. Please refresh the page.</div>'; return; }
     S.me = me;
+    if (BR.studio && me.role !== 'coach' && !me.studio) { try { var st = await sb.from('profiles').update({ studio: BR.studio }).eq('id', me.id).select('studio').single(); if (st.data) me.studio = st.data.studio; } catch (e) {} }
     if (me.role !== 'coach' && me.access !== 'approved') { renderWaiting(me); return; }
     var saved = lsGet('mm_target', null);
     var qp = new URLSearchParams(location.search), qc = qp.get('client');
@@ -215,17 +231,21 @@
     $('gear').hidden = true;
     var nav = document.querySelector('.tk-nav'); if (nav) nav.hidden = true;
     var declined = me.access === 'declined', first = (me.name || '').split(' ')[0];
-    var wa = 'https://wa.me/971507871515?text=' + encodeURIComponent('Hi Tarek, I signed in to the Mr & Mrs Lifestyle tracker as ' + me.email + '. Can you approve my access?');
+    var wa = 'https://wa.me/' + BR.wa + '?text=' + encodeURIComponent('Hi ' + BR.waName + ', I signed in to the ' + BR.app + ' as ' + me.email + '. Can you approve my access?');
     $('view').innerHTML = '<div class="tk-card gold" style="margin-top:24px"><span class="tk-tag">' + (declined ? 'Access not approved' : 'Request sent') + '</span>' +
       '<h1 class="tk-h1" style="margin:6px 0 10px">' + (declined ? 'Your access <em>wasn\'t approved</em>' : 'Thanks' + (first ? ', ' + esc(first) : '') + '. <em>Almost there.</em>') + '</h1>' +
-      '<p class="tk-muted">' + (declined ? 'The tracker is for Mr &amp; Mrs Lifestyle coaching clients. If you think this is a mistake, or you\'d like to start coaching with us, message us on WhatsApp.' : 'The tracker is free for Mr &amp; Mrs Lifestyle coaching clients. If you already train with us, your coach has been notified and will approve your access shortly.') + '</p>' +
+      '<p class="tk-muted">' + (declined ? 'The ' + (BR.key === 'tpr' ? 'app' : 'tracker') + ' is for ' + esc(BR.name) + (BR.key === 'tpr' ? '' : ' coaching') + ' clients. If you think this is a mistake, or you\'d like to start coaching with us, message us on WhatsApp.' : (BR.key === 'tpr' ? 'The app is free for ' + esc(BR.name) + ' clients. If you already train with Chloe, she has been notified and will approve your access shortly.' : 'The tracker is free for Mr &amp; Mrs Lifestyle coaching clients. If you already train with us, your coach has been notified and will approve your access shortly.')) + '</p>' +
       '<p class="tk-small" style="margin-top:8px">Signed in as ' + esc(me.email) + '</p>' +
       '<div class="tk-grid2" style="margin-top:16px">' + (declined ? '' : '<button type="button" class="tk-btn ghost" id="wCheck">Check again</button>') + '<a class="tk-btn ghost" href="' + wa + '" target="_blank" rel="noopener">Message us on WhatsApp</a></div>' +
       '<button type="button" class="tk-link" id="sOut" style="margin-top:14px">Sign out</button></div>' +
       // not a client yet: turn the visit into a lead
+      (BR.key === 'tpr' ?
+      '<div class="tk-card" style="margin-top:14px"><span class="tk-tag">New to the studio?</span><h2 class="tk-h2" style="margin:6px 0 8px">Private Reformer Pilates, just for you</h2>' +
+      '<p class="tk-muted">Ladies-only private sessions with Chloe in Meydan, 1:1 or with a friend. Book your first session and Chloe will set up your journey in this app.</p>' +
+      '<div class="tk-grid2" style="margin-top:14px"><a class="tk-btn" id="wApply" href="' + (BR.bookUrl || 'https://apps.apple.com/ae/app/the-pilates-room-by-chloe/id6815196864') + '" target="_blank" rel="noopener">Book a session</a><a class="tk-btn ghost" href="https://thepilatesroombychloe.com" target="_blank" rel="noopener">Visit the studio site</a></div></div>' :
       '<div class="tk-card" style="margin-top:14px"><span class="tk-tag">Not a client yet?</span><h2 class="tk-h2" style="margin:6px 0 8px">Get the app with a coach behind it</h2>' +
       '<p class="tk-muted">Book a free 15-minute strategy call with Tarek or Chloe. We\'ll look at your goal, recommend the right plan (1-to-1 in Dubai or online coaching) and set up your programme in this app.</p>' +
-      '<div class="tk-grid2" style="margin-top:14px"><a class="tk-btn" id="wApply" href="/apply.html?source=tracker_waiting">Book a free strategy call</a><a class="tk-btn ghost" href="/packages.html?source=tracker_waiting">See packages</a></div></div>';
+      '<div class="tk-grid2" style="margin-top:14px"><a class="tk-btn" id="wApply" href="/apply.html?source=tracker_waiting">Book a free strategy call</a><a class="tk-btn ghost" href="/packages.html?source=tracker_waiting">See packages</a></div></div>');
     if ($('wCheck')) $('wCheck').onclick = function () { location.reload(); };
     $('sOut').onclick = signOut;
     $('wApply').onclick = function () { ev('tracker_waiting_apply', {}); };
@@ -289,6 +309,7 @@
   function setLabel(s, type) {
     var w = num(s.w), r = num(s.r);
     if (type === 't') return (r || 0) + 's';
+    if (type === 'p') return (w != null && w !== 0 ? w + (w === 1 ? ' spring' : ' springs') + ' × ' : '') + (r || 0) + ' reps';
     if (type === 'c') return (r == null && !w && !(num(s.k) > 0)) ? 'See photo' : (r || 0) + ' min' + (w ? ' · ' + w + ' km' : '') + (num(s.k) > 0 ? ' · ' + num(s.k) + ' kcal' : '');
     if (type === 'b') return (w > 0 ? '+' + w + 'kg × ' : w < 0 ? Math.abs(w) + 'kg assist × ' : '') + (r || 0) + (w ? '' : ' reps');
     return (w || 0) + 'kg × ' + (r || 0);
@@ -307,7 +328,7 @@
   function render() {
     if (S.draft && S.draft.preview && (S.tab !== 'today' || S.overview)) exitPreview(false);
     var who = S.me;
-    $('who').innerHTML = '<button type="button" class="tk-who-btn" id="whoBtn" aria-label="Your profile"><span><b>' + esc(who.name || who.email) + '</b>' + (isCoach() ? 'Coach' : 'Mr &amp; Mrs Lifestyle') + '</span>' + avatarHtml(who, 38) + '</button>'; $('whoBtn').onclick = openProfile;
+    $('who').innerHTML = '<button type="button" class="tk-who-btn" id="whoBtn" aria-label="Your profile"><span><b>' + esc(who.name || who.email) + '</b>' + (isCoach() ? 'Coach' : esc(BR.name)) + '</span>' + avatarHtml(who, 38) + '</button>'; $('whoBtn').onclick = openProfile;
     var cb = $('coachbar');
     if (viewingOther()) { cb.hidden = false; cb.innerHTML = 'Coaching: ' + esc(S.target.name || S.target.email) + '<button type="button" id="backClients">Back to clients</button>'; $('backClients').onclick = backToClients; }
     else cb.hidden = true;
@@ -318,6 +339,7 @@
     $('nav').querySelectorAll('button').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); }; });
     Object.keys(S.chart).forEach(function (k) { try { S.chart[k].destroy(); } catch (e) {} delete S.chart[k]; });
     ({ today: renderToday, plan: renderPlan, body: renderBody, progress: renderProgress, history: renderHistory, clients: renderClients, hub: renderHub, workouts: renderWorkouts, exercises: renderExercises, menu: renderMenu, habits: renderHabits, food: renderFood })[S.tab]();
+    if (S.tab === 'today' && BR.journey && $('tdJourney')) journeyCard().then(function (html) { var el = $('tdJourney'); if (el && html) el.innerHTML = html; });
     if (S.tab === 'today' && !isCoach() && !(S.draft && !S.overview)) coachCard().then(function (html) { if (html && S.tab === 'today' && !(S.draft && !S.overview) && !$('view').querySelector('.coach-card')) $('view').insertAdjacentHTML('beforeend', html); });
   }
 
@@ -334,7 +356,9 @@
     var hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
     h += '<div class="td-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>';
     h += '<h1 class="td-hello">' + (viewingOther() ? esc(S.target.name || 'Client') + '\'s <em>training</em>' : hello + ', <em>' + esc(name || 'there') + '</em>') + '</h1>';
-    h += '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Snap the machine screen</small></span></button>' +
+    if (BR.journey) h += '<div id="tdJourney"></div>';
+    h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Snap your meal or search</small></span></button></div>' :
+      '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Snap the machine screen</small></span></button>' +
       '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Snap your meal or search</small></span></button></div>';
     h += balanceCard();
     h += todayFoodCard();
@@ -345,7 +369,7 @@
       });
       h += '</div>';
     } else if (!viewingOther()) {
-      h += '<div class="tk-card"><b>No programme yet</b><p class="tk-muted" style="margin-top:4px">Training on your own? Start a workout below and add any of 200+ exercises. Training with Tarek or Chloe? Your coach will add your programme here.</p></div>';
+      h += '<div class="tk-card"><b>No programme yet</b><p class="tk-muted" style="margin-top:4px">' + (BR.noProgCopy || 'Training on your own? Start a workout below and add any of 200+ exercises. Training with Tarek or Chloe? Your coach will add your programme here.') + '</p></div>';
     }
     h += '<div class="tk-row" style="margin-top:14px"><button type="button" class="tk-btn ' + (prog && !viewingOther() ? 'ghost ' : '') + 'block" id="startEmpty">' + (isCoach() ? 'Start an empty workout' : 'Start a workout') + '</button></div>';
     // Apple Watch / Whoop connect card hidden for now (too complicated for clients); synced data still counts in Burned
@@ -356,7 +380,7 @@
     if ($('lastW')) $('lastW').onclick = function () { workoutModal(lastW); };
     v.querySelectorAll('[data-startday]').forEach(function (b) { b.onclick = function () { if (S.draft && !confirmBox('You have a workout in progress (' + (S.draft.title || 'Workout') + '). Discard it and start ' + (prog.days[+b.dataset.startday].name || 'this day') + '?')) return; startDraft(prog, +b.dataset.startday); }; });
     if ($('startEmpty')) $('startEmpty').onclick = function () { if (S.draft && !confirmBox('You have a workout in progress. Discard it and start an empty one?')) return; startDraft(null); };
-    $('logCardio').onclick = openQuickCardio;
+    if ($('logCardio')) $('logCardio').onclick = openQuickCardio;
     $('logFood').onclick = function () { openAddFood(); };
     if ($('balHow')) $('balHow').onclick = balanceHelp;
     if ($('balBurn')) $('balBurn').onclick = function () { openBurnSheet(today()); };
@@ -492,6 +516,7 @@
   }
   function fieldsFor(type, mode) {
     if (type === 't') return [null, ['r', 'Sec']];
+    if (type === 'p') return [['w', 'Springs'], ['r', 'Reps']];
     if (type === 'c') return [['r', 'Min'], ['w', 'Km']];
     if (type === 'b') return mode === 'bw' ? [null, ['r', 'Reps']] : [['w', mode === 'assist' ? 'Assist kg' : '+kg'], ['r', 'Reps']];
     return [['w', 'Kg'], ['r', 'Reps']];
@@ -830,7 +855,7 @@
     b += '<div class="tk-grid2">' + '<button type="button" class="tk-stat wm-tile" id="wMin" aria-label="Edit workout time"><b>' + (w.duration_min || '–') + '</b><span>Minutes ' + ICON.pen + '</span></button>' + (onlyC ? '<div class="tk-stat"><b>' + (km ? r1(km) : '–') + '</b><span>Km</span></div>' : '<div class="tk-stat"><b>' + sets + '</b><span>Sets</span></div><div class="tk-stat"><b>' + (vol ? nf(vol) : '–') + '</b><span>Kg lifted</span></div>') + '<div class="tk-stat"><b>' + (kcalOf(w) ? kcalLabel(w).replace(' kcal', '') : '–') + '</b><span>Kcal</span></div></div>';
     (w.exercises || []).forEach(function (e) {
       var t = e.type || typeOf(e.name);
-      b += '<div class="wd-ex"><b>' + esc(e.name) + '</b><table class="wd-sets"><thead><tr><th scope="col">Set</th><th scope="col">' + (t === 'c' ? 'Cardio' : t === 't' ? 'Time' : 'Weight × reps') + '</th></tr></thead><tbody>' +
+      b += '<div class="wd-ex"><b>' + esc(e.name) + '</b><table class="wd-sets"><thead><tr><th scope="col">Set</th><th scope="col">' + (t === 'c' ? 'Cardio' : t === 't' ? 'Time' : t === 'p' ? 'Springs × reps' : 'Weight × reps') + '</th></tr></thead><tbody>' +
         (e.sets || []).map(function (s, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(setLabel(s, t)) + (s.pr ? ' <span class="pr-badge">PR</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     });
     if (!(w.exercises || []).length) b += '<p class="tk-empty">No exercises recorded.</p>';
@@ -855,7 +880,7 @@
     // Left open for hours (forgot to tap Finish)? Ask for the real time straight away.
     wireMinutes(m, w, !!w._longOpen);
     $('shareW').onclick = function () {
-      if (navigator.share) navigator.share({ title: 'My workout', text: text(), url: 'https://www.mrandmrslifestyle.com/workout-tracker.html' }).catch(function () {});
+      if (navigator.share) navigator.share({ title: 'My workout', text: text(), url: BR.site }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(text()).then(function () { toast('Copied. Paste it anywhere to share.'); });
     };
     if (prs) confetti();
@@ -1078,7 +1103,7 @@
     var meta = EXMAP[e.name] || {}, thumb = exThumb(e.name), vids = vidsFor(e.name), t = e.type || typeOf(e.name);
     var last = lastPerformance(e.name), lastW = null;
     if (last && t === 'w') last.sets.forEach(function (st) { var w = num(st.w); if (w != null && (lastW == null || w > lastW)) lastW = w; });
-    var target = t === 'c' ? (e.reps ? esc(e.reps) + ' min' : 'Cardio') : (e.sets ? esc(e.sets) + ' sets' : '') + (e.reps ? ' × ' + esc(e.reps) + (t === 't' ? ' sec' : ' reps') : '') + (e.tw ? ' · ' + esc(e.tw) + ' kg' : lastW ? ' · last ' + nf(lastW) + ' kg' : '');
+    var target = t === 'c' ? (e.reps ? esc(e.reps) + ' min' : 'Cardio') : (e.sets ? esc(e.sets) + ' sets' : '') + (e.reps ? ' × ' + esc(e.reps) + (t === 't' ? ' sec' : ' reps') : '') + (e.tw ? ' · ' + esc(e.tw) + (t === 'p' ? ' springs' : ' kg') : lastW ? ' · last ' + nf(lastW) + ' kg' : '');
     var media = thumb ? '<span class="pc-anim"><img src="' + thumb + '" alt="" loading="lazy" decoding="async"></span>' : '<span class="pc-none" aria-hidden="true">' + ICON.dumbbell + '</span>';
     var gp = key && key.g;
     return '<article class="pc' + (gp ? ' in-grp' + (gp.pos === gp.size - 1 ? ' grp-last' : '') : '') + '">' + (gp ? '<span class="grp-pos">' + gp.letter + (gp.pos + 1) + '</span>' : '') + '<' + (vids.length ? 'button type="button" data-pvid="' + esc(e.name) + '" aria-label="Play the ' + esc(e.name) + ' demo video"' : 'div') + ' class="pc-media">' + media + (vids.length ? '<span class="pc-play">' + ICON.play + 'Video</span>' : '') + (target ? '<span class="pc-target">' + target + '</span>' : '') + '</' + (vids.length ? 'button' : 'div') + '>' +
@@ -1090,7 +1115,7 @@
   function planItem(e, gp) {
     var t = e.type || typeOf(e.name), vids = vidsFor(e.name), thumb = exThumb(e.name), meta = EXMAP[e.name] || {};
     var mode = t === 'b' ? (e.mode || 'bw') : null;
-    var cols = t === 'c' ? ['Minutes'] : t === 't' ? ['Seconds', 'Rest'] : t === 'b' && mode === 'bw' ? ['Bodyweight', 'Reps', 'Rest'] : [t === 'b' ? (mode === 'assist' ? 'Assist kg' : 'Added kg') : 'Weight', 'Reps', 'Rest'];
+    var cols = t === 'c' ? ['Minutes'] : t === 't' ? ['Seconds', 'Rest'] : t === 'p' ? ['Springs', 'Reps', 'Rest'] : t === 'b' && mode === 'bw' ? ['Bodyweight', 'Reps', 'Rest'] : [t === 'b' ? (mode === 'assist' ? 'Assist kg' : 'Added kg') : 'Weight', 'Reps', 'Rest'];
     var inGrpNotLast = gp && gp.pos < gp.size - 1, n = Math.max(1, parseInt(e.sets, 10) || 1);
     var h = '<div class="pw-ex">';
     h += '<div class="pw-top">' + (vids.length ? '<button type="button" class="pw-thumb" data-pvid="' + esc(e.name) + '" aria-label="Play the ' + esc(e.name) + ' demo video">' : '<div class="pw-thumb">') +
@@ -1101,7 +1126,7 @@
     h += '<table class="pw-sets"><thead><tr><th scope="col">Set</th>' + cols.map(function (c) { return '<th scope="col">' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
     for (var i = 0; i < n; i++) {
       var w = perSet(e.tw, i), r = perSet(e.reps, i) || e.reps || '', rest = inGrpNotLast ? '–' : fmtRestS(e.rest);
-      var cells = t === 'c' ? [esc(r || '–')] : t === 't' ? [esc(r || '–'), rest] : t === 'b' && mode === 'bw' ? ['', esc(r || '–'), rest] : [w !== '' ? esc(w) + ' kg' : '–', esc(r || '–'), rest];
+      var cells = t === 'c' ? [esc(r || '–')] : t === 't' ? [esc(r || '–'), rest] : t === 'p' ? [w !== '' ? esc(w) : '–', esc(r || '–'), rest] : t === 'b' && mode === 'bw' ? ['', esc(r || '–'), rest] : [w !== '' ? esc(w) + ' kg' : '–', esc(r || '–'), rest];
       h += '<tr><td>' + (i + 1) + '</td>' + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
     }
     h += '</tbody></table>';
@@ -1235,7 +1260,7 @@
     var m = modal('Programme templates', '<div id="tplList"><p class="tk-muted">Loading…</p></div>');
     var list = await loadTemplates(); if (!list) return m.close();
     var ar = await sb.from('programs').select('client_id,active,template_id').not('template_id', 'is', null);
-    var cr = await sb.from('profiles').select('id,name,email').neq('id', S.me.id).eq('archived', false).eq('access', 'approved');
+    var cr = await scoped(sb.from('profiles').select('id,name,email').neq('id', S.me.id).eq('archived', false).eq('access', 'approved'));
     var A = ar.data || [], C = cr.data || [];
     function assignedTo(t) { return A.filter(function (x) { return x.template_id === t.id && x.active; }).map(function (x) { var c = C.filter(function (y) { return y.id === x.client_id; })[0]; return c ? (c.name || c.email) : null; }).filter(Boolean); }
     function draw() {
@@ -1264,7 +1289,7 @@
   async function openAssign(t) {
     var m = modal('Assign: ' + t.name, '<div class="tk-field"><label for="aQ" class="sr">Search clients</label><input class="tk-input" id="aQ" type="search" placeholder="Search by name or email"></div><div id="aList"><p class="tk-muted">Loading clients…</p></div>', function () { if (S.tab === 'plan') render(); });
     var q = await Promise.all([
-      sb.from('profiles').select('id,name,email').neq('id', S.me.id).eq('archived', false).eq('access', 'approved').order('name'),
+      scoped(sb.from('profiles').select('id,name,email').neq('id', S.me.id).eq('archived', false).eq('access', 'approved').order('name')),
       sb.from('programs').select('id,client_id,name,active,template_id')
     ]);
     if (q[0].error || q[1].error) { $('aList').innerHTML = '<p class="tk-muted">Could not load clients.</p>'; return; }
@@ -1451,7 +1476,7 @@
       h += '<div class="tk-grid2" style="margin-top:14px">' + stat(withW, 'weight', 'Weight kg') + stat(mm, 'muscle_mass', 'Muscle kg') + stat(fm, 'fat_mass', 'Fat mass kg') + stat(pf, 'body_fat', 'Body fat', '%') + stat(sc, 'inbody_score', 'InBody score') + '</div>';
     }
     h += nutCard();
-    if (mm.length > 1 || fm.length > 1) h += '<div class="tk-card"><span class="tk-tag">Muscle vs fat (kg)</span><div class="chart-box"><canvas id="cChart" role="img" aria-label="Skeletal muscle mass and body fat mass over time"></canvas></div><p class="tk-small">The goal for most clients: the gold line (muscle) rising or holding while the blue line (fat) drops.</p></div>';
+    if (mm.length > 1 || fm.length > 1) h += '<div class="tk-card"><span class="tk-tag">Muscle vs fat (kg)</span><div class="chart-box"><canvas id="cChart" role="img" aria-label="Skeletal muscle mass and body fat mass over time"></canvas></div><p class="tk-small">The goal for most clients: the ' + (BR.key === 'tpr' ? 'brown' : 'gold') + ' line (muscle) rising or holding while the ' + (BR.key === 'tpr' ? 'rose' : 'blue') + ' line (fat) drops.</p></div>';
     if (pf.length > 1) h += '<div class="tk-card"><span class="tk-tag">Body fat %</span><div class="chart-box"><canvas id="pChartB" role="img" aria-label="Body fat percentage over time"></canvas></div></div>';
     if (withW.length > 1) h += '<div class="tk-card"><span class="tk-tag">Weight trend</span><div class="chart-box"><canvas id="wChart" role="img" aria-label="Body weight over time"></canvas></div></div>';
     h += '<div class="tk-card"><h2 class="tk-h2" style="margin-top:0">Log a scan or weigh-in</h2><div class="tk-field"><label for="bDate">Date</label><input class="tk-input" type="date" id="bDate" value="' + today() + '" max="' + today() + '"></div>';
@@ -1626,13 +1651,13 @@
 
   function lineChart(id, labels, sets, yTitle) {
     var el = $(id); if (!el || !window.Chart) return null;
-    var cols = ['#C9A84C', '#8fb7e8'];
+    var cols = [BR.c.acc, BR.c.line2];
     return new Chart(el, {
       type: 'line',
       data: { labels: labels, datasets: sets.map(function (s, i) { return { label: s.label, data: s.data, borderColor: cols[i], backgroundColor: cols[i], pointRadius: 3, pointHoverRadius: 5, borderWidth: 2, tension: 0.25, spanGaps: true }; }) },
       options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: sets.length > 1, labels: { color: '#cfc8bb', boxWidth: 12 } }, tooltip: { backgroundColor: '#111', borderColor: '#C9A84C', borderWidth: 1 } },
-        scales: { x: { ticks: { color: '#9a9488', maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }, grid: { color: 'rgba(255,255,255,.05)' } }, y: { title: { display: !!yTitle, text: yTitle, color: '#9a9488' }, ticks: { color: '#9a9488' }, grid: { color: 'rgba(255,255,255,.06)' } } } }
+        plugins: { legend: { display: sets.length > 1, labels: { color: BR.c.legend, boxWidth: 12 } }, tooltip: { backgroundColor: BR.c.tip, borderColor: BR.c.acc, borderWidth: 1 } },
+        scales: { x: { ticks: { color: BR.c.tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }, grid: { color: BR.c.grid } }, y: { title: { display: !!yTitle, text: yTitle, color: BR.c.tick }, ticks: { color: BR.c.tick }, grid: { color: BR.c.grid } } } }
     });
   }
 
@@ -1861,14 +1886,14 @@
   }
   function barChart(id, labels, data, goal, label, color) {
     var el = $(id); if (!el || !window.Chart) return null;
-    var sets = [{ type: 'bar', label: label, data: data, backgroundColor: data.map(function (v) { return v != null && goal && v >= goal ? '#C9A84C' : color || 'rgba(201,168,76,.45)'; }), borderRadius: 4, maxBarThickness: 18 }];
+    var sets = [{ type: 'bar', label: label, data: data, backgroundColor: data.map(function (v) { return v != null && goal && v >= goal ? BR.c.acc : color || BR.c.bar; }), borderRadius: 4, maxBarThickness: 18 }];
     if (goal) sets.push({ type: 'line', label: 'Goal', data: labels.map(function () { return goal; }), borderColor: 'rgba(242,237,227,.5)', borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0 });
     return new Chart(el, {
       type: 'bar',
       data: { labels: labels, datasets: sets },
       options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: false }, tooltip: { backgroundColor: '#111', borderColor: '#C9A84C', borderWidth: 1 } },
-        scales: { x: { ticks: { color: '#9a9488', maxRotation: 0, autoSkip: true, maxTicksLimit: 7 }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: '#9a9488' }, grid: { color: 'rgba(255,255,255,.06)' } } } }
+        plugins: { legend: { display: false }, tooltip: { backgroundColor: BR.c.tip, borderColor: BR.c.acc, borderWidth: 1 } },
+        scales: { x: { ticks: { color: BR.c.tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: BR.c.tick }, grid: { color: BR.c.grid } } } }
     });
   }
   function renderHabits() {
@@ -2689,7 +2714,7 @@
     v.innerHTML = '<h1 class="tk-h1">Your <em>clients</em></h1><p class="tk-sub">Everyone who signed in to the tracker. Tap a client to see their workouts, weight and programme, or to log today\'s session for them.</p><div class="tk-empty">Loading clients…</div>';
     var since = new Date(); since.setDate(since.getDate() - 120);
     var q = await Promise.all([
-      sb.from('profiles').select('*').neq('id', S.me.id).order('created_at', { ascending: false }),
+      scoped(sb.from('profiles').select('*').neq('id', S.me.id).order('created_at', { ascending: false })),
       sb.from('workouts').select('user_id,date').gte('date', iso(since)).order('date', { ascending: false }).limit(5000),
       sb.from('body_logs').select('user_id,date,weight').not('weight', 'is', null).order('date', { ascending: true }).limit(5000),
       sb.from('programs').select('client_id,active'),
@@ -2726,7 +2751,7 @@
         if (edit) return '<div class="pick-item" style="cursor:default">' + avatarHtml(r.p, 36) + '<div style="min-width:0;margin-left:10px"><b>' + esc(r.p.name || r.p.email) + '</b><span>' + esc(r.p.email) + '</span></div><button type="button" class="tk-btn sm ghost" data-remove="' + r.p.id + '" style="margin-left:auto">Remove</button></div>';
         return '<div class="cl-row"><button type="button" class="pick-item" data-client="' + r.p.id + '">' + avatarHtml(r.p, 36) + '<div style="min-width:0;margin-left:10px"><b>' + esc(r.p.name || r.p.email) + (r.p.role === 'coach' ? ' <span class="pill gold">Coach</span>' : '') + '</b><span>' + esc(r.p.email) + ' · ' + r.n30 + ' workouts in 30 days · ' + wt + (r.prog ? '' : ' · no programme') + ' · ' + (r.food ? 'food logged ' + daysAgo(r.food).toLowerCase() : 'no food logged') + '</span></div><span style="margin-left:auto">' + pill + '</span></button><button type="button" class="tk-btn sm ghost cl-food" data-cfood="' + r.p.id + '" aria-label="See ' + esc(r.p.name || r.p.email) + '\'s food history">' + ICON.history + 'Food history</button></div>';
       }).join('');
-      $('cList').innerHTML = html || '<div class="tk-empty">' + (P.length ? 'No match.' : 'No clients yet. Send them the tracker link and ask them to sign in with Google: mrandmrslifestyle.com/workout-tracker.html') + '</div>';
+      $('cList').innerHTML = html || '<div class="tk-empty">' + (P.length ? 'No match.' : 'No clients yet. Send them the app link and ask them to sign in with Google: ' + BR.siteShort + '') + '</div>';
       $('cList').querySelectorAll('[data-client]').forEach(function (b) { b.onclick = function () { openClient(P.filter(function (p) { return p.id === b.dataset.client; })[0]); }; });
       $('cList').querySelectorAll('[data-cfood]').forEach(function (b) { b.onclick = function () { openClient(P.filter(function (p) { return p.id === b.dataset.cfood; })[0], 'food'); }; });
       $('cList').querySelectorAll('[data-remove]').forEach(function (b) { b.onclick = async function () {
@@ -2754,7 +2779,7 @@
   async function openClient(p, tab) { S.target = p; lsSet('mm_target', p.id); S.tab = 'today'; S.openTab = tab || null; ev('tracker_coach_open_client'); $('view').innerHTML = '<div class="tk-empty">Loading…</div>'; await loadTarget(); window.scrollTo(0, 0); }
 
   // ---------- COACH HUB (home, workouts library, exercise library, menu, profile, invites) ----------
-  var SITE = 'https://www.mrandmrslifestyle.com/workout-tracker.html';
+  var SITE = BR.site;
   var COACH_TABS = ['hub', 'clients', 'workouts', 'exercises', 'menu'];
   var SELF_TABS = ['today', 'plan', 'body', 'progress', 'history'];
   function soon(what) { toast(what + ' is coming soon'); }
@@ -2839,7 +2864,7 @@
     leadsBanner();
     var since = new Date(); since.setDate(since.getDate() - 7);
     var q = await Promise.all([
-      sb.from('profiles').select('id,name,email,avatar_url').neq('id', S.me.id).eq('archived', false).eq('access', 'approved'),
+      scoped(sb.from('profiles').select('id,name,email,avatar_url').neq('id', S.me.id).eq('archived', false).eq('access', 'approved')),
       sb.from('workouts').select('user_id,date,title,duration_min,created_at').gte('date', iso(since)).order('created_at', { ascending: false }).limit(500),
       sb.from('programs').select('client_id,active'),
       sb.from('live_workouts').select('user_id,data,updated_at').neq('user_id', S.me.id),
@@ -2898,7 +2923,7 @@
   async function openStartWorkout() {
     var m = modal('Start a workout', '<button type="button" class="tk-btn block" id="swMe">For myself</button><p class="tk-small" style="margin:14px 0 6px">Or log a session with a client:</p><div class="tk-field"><label for="swQ" class="sr">Search clients</label><input class="tk-input" id="swQ" type="search" placeholder="Search by name or email"></div><div id="swList"><p class="tk-muted">Loading…</p></div>');
     $('swMe').onclick = async function () { m.close(); if (viewingOther()) { S.target = S.me; lsSet('mm_target', null); await loadTarget(); } go('today'); };
-    var r = await sb.from('profiles').select('*').neq('id', S.me.id).order('name');
+    var r = await scoped(sb.from('profiles').select('*').neq('id', S.me.id).order('name'));
     var C = r.data || [];
     function draw() {
       var ql = ($('swQ').value || '').toLowerCase();
@@ -2943,7 +2968,7 @@
     };
   }
   function inviteText(x) {
-    return 'Hi ' + (x.name ? x.name.split(' ')[0] : 'there') + ', I\'ve set up your training in the Mr & Mrs Lifestyle app' + (x.template_id ? ', and your programme is ready' : '') + '.\n\n1. Open ' + SITE + '\n2. Tap "Continue with Google" and sign in with ' + x.email + '\n3. Add it to your home screen so it works like an app\n\nSee you in there! ' + firstName(S.me);
+    return 'Hi ' + (x.name ? x.name.split(' ')[0] : 'there') + ', I\'ve set up your ' + (BR.key === 'tpr' ? 'Pilates journey' : 'training') + ' in the ' + BR.name + ' app' + (x.template_id ? ', and your programme is ready' : '') + '.\n\n1. Open ' + SITE + '\n2. Tap "Continue with Google" and sign in with ' + x.email + '\n3. Add it to your home screen so it works like an app\n\nSee you in there! ' + firstName(S.me);
   }
   function shareInvite(x) {
     var txt = inviteText(x);
@@ -2960,7 +2985,7 @@
     $('wFrom').onclick = function () { toast('Open the client, go to their Plan tab and tap "Save as template"'); go('clients'); };
     var list = await loadTemplates(); if (S.tab !== 'workouts' || !list) return;
     var ar = await sb.from('programs').select('client_id,active,template_id').not('template_id', 'is', null);
-    var cr = await sb.from('profiles').select('id,name,email').neq('id', S.me.id).eq('archived', false).eq('access', 'approved');
+    var cr = await scoped(sb.from('profiles').select('id,name,email').neq('id', S.me.id).eq('archived', false).eq('access', 'approved'));
     var A = ar.data || [], C = cr.data || [];
     var h = list.length ? '' : '<div class="tk-empty">No templates yet. Tap <b>+ New template</b>, or save a client\'s programme from their Plan tab.</div>';
     list.forEach(function (t) {
@@ -3012,7 +3037,7 @@
       item('workouts', ICON.plan, 'Workouts', 'Templates you assign') + item('exercises', ICON.today, 'Exercises', 'Library with your videos') + item('notifs', ICON.bell, 'Notifications', 'Workouts started and finished') + item('leads', ICON.inbox, 'Website leads', 'Enquiries, guide downloads and calculator sign-ups') + '</div>';
     h += '<h2 class="tk-h2 hub-h">My training</h2><div class="menu">' + item('today', ICON.today, 'Today', '') + item('plan', ICON.plan, 'My programme', '') + item('body', ICON.body, 'Body', 'Weight and measurements') + item('habits', ICON.check, 'Habits', 'Steps, water, sleep, mood') + item('food', ICON.food, 'Food log', 'Calories and macros') + item('progress', ICON.progress, 'Progress', '') + item('history', ICON.history, 'History', '') + '</div>';
     h += '<h2 class="tk-h2 hub-h">Coming soon</h2><div class="menu">' + item('s', ICON.chat, 'Chat', 'Message your clients', 1) + item('s', ICON.checkin, 'Check-ins', 'Weekly progress forms and photos', 1) + item('s', ICON.cal, 'Calendar', 'Sessions and bookings', 1) + item('s', ICON.info, 'Resources', 'Guides and files for clients', 1) + item('s', ICON.money, 'Financials', 'Payments and renewals', 1) + '</div>';
-    h += '<div class="menu" style="margin-top:18px">' + item('settings', ICON.gear, 'Settings', 'Rest timer, sign out') + '<a class="menu-item" href="https://wa.me/971507871515" target="_blank" rel="noopener">' + ICON.info + '<span><b>Support</b><small>Something not working? Tell us</small></span><span aria-hidden="true" class="menu-arrow">›</span></a></div>';
+    h += '<div class="menu" style="margin-top:18px">' + item('settings', ICON.gear, 'Settings', 'Rest timer, sign out') + '<a class="menu-item" href="https://wa.me/' + BR.wa + '" target="_blank" rel="noopener">' + ICON.info + '<span><b>Support</b><small>Something not working? Tell us</small></span><span aria-hidden="true" class="menu-arrow">›</span></a></div>';
     v.innerHTML = h;
     $('mProf').onclick = openProfile;
     v.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () {
@@ -3072,11 +3097,32 @@
   }
 
   // client side: "Your coach" card
+  /* The Chloe Method: a chapter every 10 completed sessions, the TPR Inner Circle from 70.
+     Sessions come from Chloe's check-in (rewards card) when the client's email matches; otherwise from sessions logged here.
+     Milestone gifts stay a surprise: the card only says something is waiting. */
+  var CHAPTERS = ['Foundation', 'Control', 'Strength', 'Confidence', 'Refinement', 'Resilience', 'Lifestyle'];
+  var JOURNEY = {};
+  async function journeyCard() {
+    var tid = S.target && S.target.id; if (!tid) return '';
+    var n = null;
+    if (JOURNEY[tid] == null) {
+      try { var r = await sb.rpc('tpr_journey', { p_user: tid }); if (!r.error && r.data != null) JOURNEY[tid] = +r.data; } catch (e) {}
+    }
+    n = JOURNEY[tid];
+    if (n == null || n < 0) n = S.workouts.length;
+    var ch = Math.floor(n / 10), inner = n >= 70, chName = inner ? 'TPR Inner Circle' : CHAPTERS[Math.min(ch, 6)];
+    var next = (Math.floor(n / 10) + 1) * 10, left = next - n, pct = Math.round((n % 10) * 10);
+    var dots = ''; for (var i = 0; i < 10; i++) dots += '<i class="' + (i < n % 10 ? 'on' : '') + '"></i>';
+    return '<div class="tk-card jr"><div class="jr-top"><span class="tk-tag">The Chloe Method</span><span class="jr-count"><b>' + n + '</b> session' + (n === 1 ? '' : 's') + '</span></div>' +
+      '<h2 class="jr-ch">' + (inner ? '' : '<span>Chapter ' + (Math.min(ch, 6) + 1) + '</span>') + esc(chName) + '</h2>' +
+      '<div class="jr-dots" role="img" aria-label="' + (n % 10) + ' of 10 sessions towards your next milestone">' + dots + '</div>' +
+      '<p class="tk-small jr-next">' + (left === 1 ? 'One more session' : left + ' more sessions') + ' to your next milestone. Something from Chloe will be waiting on your Reformer.</p></div>';
+  }
   var COACHES = null;
   async function coachCard() {
     if (isCoach()) return '';
     if (!COACHES) { var r = await sb.from('profiles').select('id,name,avatar_url,bio,phone,instagram').eq('role', 'coach'); COACHES = r.data || []; }
-    var c = COACHES.filter(function (x) { return x.name || x.bio; })[0]; if (!c) return '';
+    var pool = COACHES.filter(function (x) { return x.name || x.bio; }); var c = (BR.coachName && pool.filter(function (x) { return (x.name || '').toLowerCase().indexOf(BR.coachName.toLowerCase()) > -1; })[0]) || pool[0]; if (!c) return '';
     var wa = (c.phone || '').replace(/[^\d]/g, '');
     return '<div class="tk-card coach-card"><span class="tk-tag">Your coach</span><div class="tk-row" style="gap:12px;margin-top:8px">' + avatarHtml(c, 56) + '<div style="flex:1;min-width:0"><b>' + esc(c.name || 'Coach') + '</b>' + (c.bio ? '<p class="tk-small" style="margin:4px 0 0">' + esc(c.bio) + '</p>' : '') + '</div></div>' +
       ((wa || c.instagram) ? '<div class="tk-grid2" style="margin-top:12px">' + (wa ? '<a class="tk-btn sm" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + (c.instagram ? '<a class="tk-btn sm plain" href="https://www.instagram.com/' + encodeURIComponent(c.instagram) + '/" target="_blank" rel="noopener">Instagram</a>' : '') + '</div>' : '') + '</div>';

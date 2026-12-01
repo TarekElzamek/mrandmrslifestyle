@@ -1,0 +1,45 @@
+/* ---------- The Pilates Room by Chloe: brand finishing (hand-written, appended to the generated file) ---------- */
+body{font-family:'Montserrat',system-ui,sans-serif;background:var(--bg)}
+/* Cinzel is an all-caps display face: keep headings calm, airy and never italic */
+.tk-h1,.tk-h2,.td-hello,.land-hero h1,.land-copy h2,.jr-ch{font-family:'Cinzel',Georgia,serif;font-weight:500;letter-spacing:.04em}
+.tk-h1{font-size:1.55rem}.tk-h2{font-size:1.12rem}.td-hello{font-size:1.5rem;line-height:1.25}
+.tk-h1 em,.tk-h2 em,.td-hello em,.land-hero h1 em{font-style:normal;color:var(--gold)}
+.tk-stat b{font-family:'Cinzel',Georgia,serif;font-weight:500}
+.tk-tag{color:#8A6A55;letter-spacing:.18em}
+.tk-top{background:rgba(246,241,234,.92);border-bottom:1px solid rgba(58,38,23,.08)}
+.tk-top img{height:22px}
+.tk-top .tk-who b{color:var(--text)}
+.tk-btn{background:var(--gold);color:#FFFDF9;box-shadow:0 6px 18px rgba(58,38,23,.12)}
+.tk-btn:hover{background:#5E3D25}
+.tk-btn.ghost{background:transparent;color:var(--gold);border:1px solid rgba(121,80,51,.45);box-shadow:none}
+.tk-btn.plain{background:#EFE7DC;color:var(--text);box-shadow:none}
+.chips button[aria-pressed="true"],.fm .fd-tabs button[aria-pressed="true"],.fm .fd-dpick.on{background:var(--gold);color:#FFFDF9}
+.tk-card,.ex,.tk-stat{box-shadow:0 1px 2px rgba(58,38,23,.04)}
+.tk-input,.tk-select,.tk-textarea{background:#FFFDF9;border-color:rgba(58,38,23,.18)}
+.tk-nav{background:rgba(255,253,249,.97);border-top:1px solid rgba(58,38,23,.1)}
+.modal-box{background:#FFFDF9}
+.toast{background:#FFFDF9;color:var(--text)}
+.rest{background:#FFFDF9}
+.gbtn{border:1px solid rgba(58,38,23,.18)}
+/* landing */
+.land-hero{padding-top:18px}
+.land-hero .tpr-mark{width:64px;height:auto;margin:0 auto 18px;display:block}
+.land-hero h1{font-size:clamp(1.5rem,6vw,2.3rem);line-height:1.25}
+.land-hero p{font-size:1rem}
+.signin{border-color:rgba(121,80,51,.25)}
+.feat h3{font-family:'Cinzel',Georgia,serif;font-weight:500;letter-spacing:.04em;font-size:.95rem;color:var(--gold)}
+@media(min-width:720px){.feat{grid-template-columns:repeat(2,1fr)}}
+/* Today */
+.td-quick.one{grid-template-columns:1fr}
+.td-cardio{border-color:rgba(121,80,51,.3);background:#FFFDF9}
+/* The Chloe Method journey */
+.jr{background:linear-gradient(160deg,#FFFDF9,#F3E3DF);border-color:rgba(121,80,51,.22);padding:18px}
+.jr-top{display:flex;align-items:center;justify-content:space-between}
+.jr-count{font-size:.85rem;color:var(--muted)}.jr-count b{font-family:'Cinzel',Georgia,serif;font-size:1.25rem;color:var(--gold);margin-right:2px}
+.jr-ch{font-size:1.3rem;margin:8px 0 12px;color:var(--text)}
+.jr-ch span{display:block;font-family:'Montserrat',sans-serif;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:#8A6A55;margin-bottom:2px}
+.jr-dots{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.jr-dots i{height:8px;border-radius:99px;background:rgba(121,80,51,.14)}
+.jr-dots i.on{background:var(--gold)}
+.jr-next{margin-top:10px}
+.pv-close2{color:#FFFDF9}

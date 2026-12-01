@@ -1,0 +1,14 @@
+{
+  "name": "The Pilates Room by Chloe",
+  "short_name": "TPR",
+  "description": "Your Pilates journey with Chloe: sessions, progress and InBody results.",
+  "start_url": "/pilates-room/app.html?source=pwa",
+  "scope": "/pilates-room/",
+  "display": "standalone",
+  "background_color": "#F6F1EA",
+  "theme_color": "#F6F1EA",
+  "icons": [
+    { "src": "/pilates-room/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/pilates-room/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
