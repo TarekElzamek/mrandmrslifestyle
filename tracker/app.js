@@ -2794,6 +2794,7 @@
   // ---------- website leads (saved by track.js from every website form) ----------
   var LEAD_ST = [['new', 'New'], ['contacted', 'Contacted'], ['won', 'Client'], ['lost', 'Not now'], ['spam', 'Spam']];
   async function leadsBanner() {
+    if (BR.studio) return; // website leads belong to Mr & Mrs Lifestyle, not the studio app
     // watchBanner(); (Apple Watch / Whoop setup hidden for now)
     try {
       var r = await sb.from('leads').select('id', { count: 'exact', head: true }).eq('status', 'new');
@@ -2873,6 +2874,7 @@
     ]);
     if (S.tab !== 'hub') return;
     var P = q[0].data || [], W = q[1].data || [], PR = q[2].data || [], L = q[3].data || [], I = q[4].data || [], HL = q[5].data || [];
+    if (BR.studio) { var mine = {}; P.forEach(function (p) { mine[p.id] = 1; }); W = W.filter(function (w) { return mine[w.user_id]; }); L = L.filter(function (x) { return mine[x.user_id]; }); HL = HL.filter(function (x) { return mine[x.user_id]; }); }
     function nm(id) { var p = P.filter(function (x) { return x.id === id; })[0]; return p ? (p.name || p.email) : 'A client'; }
     var trained = {}; W.forEach(function (w) { trained[w.user_id] = 1; });
     var noPlan = P.filter(function (p) { return !PR.some(function (x) { return x.client_id === p.id && x.active; }); }).length;
