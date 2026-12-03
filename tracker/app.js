@@ -70,6 +70,10 @@
   function today() { return iso(); }
   function parseDay(s) { var p = String(s).slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function fmtDay(s, opts) { return parseDay(s).toLocaleDateString('en-GB', opts || { weekday: 'short', day: 'numeric', month: 'short' }); }
+  // Chart/list dates: add the year (e.g. "13 Dec 25") whenever any date in the set is not from this year, so old scans never look recent.
+  function needYear(dates) { var y = today().slice(0, 4); return dates.some(function (d) { return d && String(d).slice(0, 4) !== y; }); }
+  function fmtShort(d, withYear) { return fmtDay(d, withYear ? { day: 'numeric', month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }); }
+  function dateLabels(dates) { var y = needYear(dates); return dates.map(function (d) { return fmtShort(d, y); }); }
   function daysAgo(s) { var d = Math.round((parseDay(today()) - parseDay(s)) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
   function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; }
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -1493,7 +1497,7 @@
       cols.forEach(function (m) {
         var a = series(B, m[0]), s = a[0][m[0]], n = a[a.length - 1][m[0]], d = r1(n - s);
         var cls = d === 0 || m[4] === 0 ? (d === 0 ? '' : ' gold') : (d * m[4] > 0 ? ' ok' : ' warn');
-        h += '<div class="li"><div class="grow"><b>' + m[1] + '</b><span class="tk-small">' + esc(mUnit(m, s)) + ' → ' + esc(mUnit(m, n)) + (a.length > 1 ? ' · since ' + fmtDay(a[0].date, { day: 'numeric', month: 'short' }) : '') + '</span></div>' + (a.length > 1 ? '<span class="pill' + cls + '">' + (d > 0 ? '+' : '') + d + (m[2] && m[2] !== '/100' ? ' ' + m[2] : '') + '</span>' : '') + '</div>';
+        h += '<div class="li"><div class="grow"><b>' + m[1] + '</b><span class="tk-small">' + esc(mUnit(m, s)) + ' → ' + esc(mUnit(m, n)) + (a.length > 1 ? ' · since ' + fmtDay(a[0].date, { day: 'numeric', month: 'short', year: 'numeric' }) : '') + '</span></div>' + (a.length > 1 ? '<span class="pill' + cls + '">' + (d > 0 ? '+' : '') + d + (m[2] && m[2] !== '/100' ? ' ' + m[2] : '') + '</span>' : '') + '</div>';
       });
       h += '</div>';
     }
@@ -1503,12 +1507,12 @@
       h += '<div class="tk-card"><span class="tk-tag">History</span>';
       B.slice().reverse().slice(0, 60).forEach(function (b) {
         var bits = MEAS.filter(function (m) { return b[m[0]] != null; }).map(function (m) { return m[1] + ' ' + mUnit(m, b[m[0]]); });
-        h += '<div class="li"><div class="grow"><b>' + fmtDay(b.date) + '</b><span class="tk-small">' + esc(bits.join(' · ') || (b.photo_path ? 'Photo' : '')) + (b.notes ? ' · ' + esc(b.notes) : '') + '</span></div><button type="button" class="tk-icon-btn" data-delb="' + b.id + '" aria-label="Delete entry from ' + fmtDay(b.date) + '">' + ICON.trash + '</button></div>';
+        h += '<div class="li"><div class="grow"><b>' + fmtDay(b.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + '</b><span class="tk-small">' + esc(bits.join(' · ') || (b.photo_path ? 'Photo' : '')) + (b.notes ? ' · ' + esc(b.notes) : '') + '</span></div><button type="button" class="tk-icon-btn" data-delb="' + b.id + '" aria-label="Delete entry from ' + fmtDay(b.date) + '">' + ICON.trash + '</button></div>';
       });
       h += '</div>';
     }
     v.innerHTML = h;
-    var lab = function (arr) { return arr.map(function (b) { return fmtDay(b.date, { day: 'numeric', month: 'short' }); }); };
+    var lab = function (arr) { return dateLabels(arr.map(function (b) { return b.date; })); };
     if (window.Chart) {
       if (withW.length > 1) S.chart.w = lineChart('wChart', lab(withW), [{ label: 'Weight (kg)', data: withW.map(function (b) { return +b.weight; }) }]);
       if (pf.length > 1) S.chart.pf = lineChart('pChartB', lab(pf), [{ label: 'Body fat (%)', data: pf.map(function (b) { return +b.body_fat; }) }]);
@@ -2660,7 +2664,7 @@
     v.innerHTML = h;
     $('pEx').onchange = function () { S.progEx = this.value; render(); };
     if (pts.length && window.Chart) {
-      var labels = pts.map(function (p) { return fmtDay(p.d, { day: 'numeric', month: 'short' }); });
+      var labels = dateLabels(pts.map(function (p) { return p.d; }));
       S.chart.p = assistMode ? lineChart('pChart', labels, [{ label: 'Assistance (kg)', data: pts.map(function (p) { return Math.abs(p.sm); }) }, { label: 'Reps', data: pts.map(function (p) { return p.reps; }) }]) : useReps ? lineChart('pChart', labels, [{ label: 'Reps', data: pts.map(function (p) { return p.reps; }) }]) : lineChart('pChart', labels, [{ label: 'Est. 1RM (kg)', data: pts.map(function (p) { return p.e1; }) }, { label: 'Top weight (kg)', data: pts.map(function (p) { return p.top; }) }]);
     }
   }
