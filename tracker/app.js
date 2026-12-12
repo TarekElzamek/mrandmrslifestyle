@@ -2437,7 +2437,7 @@
   async function addFoodRows(rows) {
     var r = await sb.from('food_logs').insert(rows).select();
     if (r.error) { toast('Could not save: ' + r.error.message); return false; }
-    S.food = (S.food || []).concat(r.data || []); ev('tracker_food_added', { n: rows.length, source: rows[0].source });
+    S.food = (S.food || []).concat(r.data || []); ev('tracker_food_added', { n: rows.length, food_source: rows[0].source });
     return true;
   }
   function openAddFood(meal, date, startTab) {
