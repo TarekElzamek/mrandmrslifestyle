@@ -1,6 +1,21 @@
 /* Mr & Mrs Lifestyle Tracker — clients log workouts, body weight and progress; coaches manage clients and programmes. */
 (function () {
   'use strict';
+  // Keep everyone on the latest version: when the app comes back to the screen, check whether a newer
+  // version is live and reload into it (never while a form is open, so nothing typed is lost).
+  (function () {
+    var me = document.currentScript && document.currentScript.src, v = me && (me.match(/[?&]v=(\d+)/) || [])[1];
+    if (!v) return;
+    var busy = false, check = function () {
+      if (busy || document.visibilityState !== 'visible' || document.querySelector('.modal')) return; busy = true;
+      fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
+        var live = (h.match(/\/tracker\/app\.js\?v=(\d+)/) || [])[1];
+        if (live && +live > +v && !document.querySelector('.modal')) location.reload();
+      }).catch(function () {}).then(function () { busy = false; });
+    };
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, 5 * 60 * 1000);
+  })();
   var SUPA_URL = 'https://iwtkphupsobwiaiqvkok.supabase.co';
   var SUPA_KEY = 'sb_publishable_L1RcJTZ1UTT_XocBLPLSYg_tPpPFWbU';
   /* Brand: one app powers two front doors. /workout-tracker.html = Mr & Mrs Lifestyle (default).
@@ -2415,7 +2430,7 @@
     var body = '<div class="fm">' +
       '<div class="fd-eph" id="eph">' + (x.photo_path ? '<img id="ephImg" alt="Photo of the meal">' : '') + '<label class="qc-photo" for="eFile">' + ICON.camera + '<span><b>' + (x.photo_path ? 'Change photo' : 'Add a photo') + '</b><small>Take a photo or choose one from your phone</small></span></label><input type="file" id="eFile" accept="image/*" class="sr"></div>' +
       '<div class="tk-field"><label for="eN">Food</label><input class="tk-input" id="eN" maxlength="80" value="' + val(x.name) + '"></div>' +
-      '<div class="tk-field"><label for="eA">Amount</label><input class="tk-input" id="eA" maxlength="60" value="' + val(String(x.amount || '').replace(/\s*\((photo estimate|photo)\)/i, '')) + '" placeholder="e.g. 1 plate, 250 g"><small class="tk-small" id="eAh" style="display:block;margin-top:6px">Change the amount and the calories and macros update for you.</small></div>' +
+      '<div class="tk-field"><label for="eA">Amount</label><input class="tk-input" id="eA" maxlength="60" value="' + val(String(x.amount || '').replace(/\s*\((photo estimate|photo)\)/i, '')) + '" placeholder="e.g. 200 (grams) or 1 plate"><small class="tk-small" id="eAh" style="display:block;margin-top:6px">Change the amount and the calories and macros update for you.</small></div>' +
       '<div class="tk-grid2"><div class="tk-field"><label for="eK">Calories</label><input class="tk-input" id="eK" inputmode="numeric" value="' + val(x.kcal) + '"></div><div class="tk-field"><label for="eP">Protein g</label><input class="tk-input" id="eP" inputmode="decimal" value="' + val(x.protein) + '"></div><div class="tk-field"><label for="eC">Carbs g</label><input class="tk-input" id="eC" inputmode="decimal" value="' + val(x.carbs) + '"></div><div class="tk-field"><label for="eF">Fat g</label><input class="tk-input" id="eF" inputmode="decimal" value="' + val(x.fat) + '"></div></div>' +
       '<div class="tk-grid2"><div class="tk-field"><label for="eM">Meal</label><select class="tk-select" id="eM">' + MEALS.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === x.meal ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div><div class="tk-field"><label for="eD">Day</label><input class="tk-input" type="date" id="eD" value="' + x.date + '" max="' + today() + '"></div></div>' +
       '<button type="button" class="tk-btn block" id="eSave">Save changes</button><button type="button" class="tk-btn ghost block fd-del" id="eDel">' + ICON.trash + 'Remove this food</button></div>';
@@ -2662,7 +2677,7 @@
       }
     }
     function paneCustom() {
-      $('fPane').innerHTML = '<div class="tk-field"><label for="cN">Food</label><input class="tk-input" id="cN" maxlength="80" placeholder="e.g. Mum\'s chicken machboos"></div><div class="tk-field"><label for="cA">Amount (optional)</label><input class="tk-input" id="cA" maxlength="60" placeholder="e.g. 1 plate, 250 g"></div>' +
+      $('fPane').innerHTML = '<div class="tk-field"><label for="cN">Food</label><input class="tk-input" id="cN" maxlength="80" placeholder="e.g. Mum\'s chicken machboos"></div><div class="tk-field"><label for="cA">Amount (optional)</label><input class="tk-input" id="cA" maxlength="60" placeholder="e.g. 200 (grams) or 1 plate"></div>' +
         '<div class="tk-grid2"><div class="tk-field"><label for="cK">Calories</label><input class="tk-input" id="cK" inputmode="numeric"></div><div class="tk-field"><label for="cP">Protein g</label><input class="tk-input" id="cP" inputmode="decimal"></div><div class="tk-field"><label for="cC">Carbs g</label><input class="tk-input" id="cC" inputmode="decimal"></div><div class="tk-field"><label for="cF">Fat g</label><input class="tk-input" id="cF" inputmode="decimal"></div></div><p class="tk-small">Tip: the label on packaged food shows these numbers.</p><button type="button" class="tk-btn block" id="cAdd" style="margin-top:12px">Add</button>';
       if (keepPhoto && mealFile) { var pu = URL.createObjectURL(mealFile); $('fPane').insertAdjacentHTML('afterbegin', '<div class="b-prev" style="margin-top:8px"><img src="' + pu + '" alt="Your meal"></div><p class="tk-small">Your photo will be saved with this meal so your coach can see it. Add a name and your best guess of the calories.</p>'); }
       $('cN').focus();
