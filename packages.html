@@ -854,6 +854,18 @@ async function submitIntake() {
 document.getElementById('intake-modal').addEventListener('click', function(e) {
   if (e.target === this) closeIntakeModal();
 });
+/* Links from other pages (e.g. /packages.html?buy=elite) open that package's checkout form straight away. */
+(function () {
+  var BUY = {
+    economy: ['https://buy.stripe.com/eVqeVd1Uaensa3z2STdMI1b', 'Economy Pack', 'AED 299/month'],
+    elite: ['https://buy.stripe.com/7sYcN59mCgvAejP655dMI1c', 'Elite Coaching Experience', 'AED 899/month'],
+    couples: ['https://buy.stripe.com/cNidR956m2EK2B71OPdMI1e', 'Couples Transformation', 'AED 1,499/month']
+  };
+  var k = (new URLSearchParams(location.search).get('buy') || '').toLowerCase(), b = BUY[k];
+  if (!b) return;
+  var go = function () { openIntakeModal(b[0], b[1], b[2]); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
 </script>
 
 <script src="/track.js?v=2" defer></script>

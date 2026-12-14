@@ -267,6 +267,10 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.97);backdrop-fi
 .tag{display:inline-block;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;border:1px solid rgba(201,168,76,0.3);color:#E8D08A;padding:3px 8px;border-radius:2px;margin:4px 4px 0 0;}
 
 .table-scroll{overflow-x:auto;}
+.pk-btn{display:inline-block;background:#C9A84C;color:#0A0A0A!important;font-weight:700;font-size:13px;letter-spacing:.04em;text-decoration:none!important;padding:10px 14px;border-radius:6px;white-space:nowrap;text-align:center}
+.pk-btn:hover{background:#E8D08A}
+.pk-alt{display:block;margin-top:8px;font-size:13px;color:#C9A84C;white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .pk-badge{display:none}
 @media(max-width:700px){
 .pk-table,.pk-table tbody,.pk-table tr,.pk-table td{display:block;width:100%}
@@ -278,6 +282,9 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.97);backdrop-fi
 .pk-table td[data-l="Price"]{font-size:16px;line-height:1.55;color:#fff;margin-bottom:16px}
 .pk-table td[data-l="Price"] br{display:block;content:"";margin-top:10px}
 .pk-table td[data-l="Best for"]{font-size:15px;line-height:1.6;color:rgba(255,255,255,.75)}
+.pk-table td.pk-buy{margin-top:18px}
+.pk-table .pk-btn{display:block;width:100%;font-size:15px;padding:15px 14px;border-radius:8px}
+.pk-table .pk-alt{text-align:center;font-size:14px;margin-top:12px}
 .pk-badge{display:inline-block;background:#C9A84C;color:#000;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:20px;margin-bottom:10px}
 }
 
@@ -478,10 +485,10 @@ th{color:#C9A84C;font-size:13px;letter-spacing:0.05em;text-transform:uppercase;}
   <div class="wrap">
     <h2>Online coaching <em>packages &amp; prices</em></h2>
     <div class="table-scroll"><table class="pk-table">
-      <tr><th>Package</th><th>Price</th><th>Best for</th></tr>
-      <tr><td><strong>Economy Pack</strong></td><td data-l="Price">AED 299 / month · monthly subscription · cancel with 14 days&rsquo; notice</td><td data-l="Best for">Ready-made 4-week beginner programme with macro targets and email support. A simple structure to follow.</td></tr>
-      <tr><td><span class="pk-badge">Most popular</span><strong>Elite Coaching Experience</strong></td><td data-l="Price">AED 899 / month · 12-week programme, 3 monthly payments<br><strong>Or pay upfront:</strong> AED 2,399 for 3 months · AED 4,299 for 6 months</td><td data-l="Best for">Our most popular: a plan built around your goal (fat loss, muscle gain or glutes), weekly check-in calls with Tarek or Chloe, custom nutrition and WhatsApp access.</td></tr>
-      <tr><td><strong>Couples Transformation</strong></td><td data-l="Price">AED 1,499 / month · 12-week programme, 3 monthly payments</td><td data-l="Best for">Partners coached side by side: Tarek coaches one, Chloe the other.</td></tr>
+      <tr><th>Package</th><th>Price</th><th>Best for</th><th><span class="sr-only">Buy</span></th></tr>
+      <tr><td><strong>Economy Pack</strong></td><td data-l="Price">AED 299 / month · monthly subscription · cancel with 14 days&rsquo; notice</td><td data-l="Best for">Ready-made 4-week beginner programme with macro targets and email support. A simple structure to follow.</td><td class="pk-buy"><a class="pk-btn" href="/packages.html?buy=economy">Buy now · AED 299/month</a></td></tr>
+      <tr><td><span class="pk-badge">Most popular</span><strong>Elite Coaching Experience</strong></td><td data-l="Price">AED 899 / month · 12-week programme, 3 monthly payments<br><strong>Or pay upfront:</strong> AED 2,399 for 3 months · AED 4,299 for 6 months</td><td data-l="Best for">Our most popular: a plan built around your goal (fat loss, muscle gain or glutes), weekly check-in calls with Tarek or Chloe, custom nutrition and WhatsApp access.</td><td class="pk-buy"><a class="pk-btn" href="/packages.html?buy=elite">Buy now · AED 899/month</a><a class="pk-alt" href="/packages.html#elite-upfront">Or pay upfront &amp; save →</a></td></tr>
+      <tr><td><strong>Couples Transformation</strong></td><td data-l="Price">AED 1,499 / month · 12-week programme, 3 monthly payments</td><td data-l="Best for">Partners coached side by side: Tarek coaches one, Chloe the other.</td><td class="pk-buy"><a class="pk-btn" href="/packages.html?buy=couples">Buy now · AED 1,499/month</a></td></tr>
     </table></div>
     <p><a href="https://www.mrandmrslifestyle.com/packages.html">Compare every package in detail →</a></p>
   </div>
