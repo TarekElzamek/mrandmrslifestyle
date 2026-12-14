@@ -2264,6 +2264,22 @@
   }
   function fTot(d) { var t = { kcal: 0, p: 0, c: 0, f: 0, n: 0 }; fDay(d).forEach(function (x) { t.kcal += x.kcal || 0; t.p += +x.protein || 0; t.c += +x.carbs || 0; t.f += +x.fat || 0; t.n++; }); return t; }
   function normQ(s) { return String(s || '').toLowerCase().replace(/[^\w؀-ۿ\s]/g, ' ').split(/\s+/).filter(Boolean).map(function (w) { return w.length > 3 ? w.replace(/(es|s)$/, '') : w; }); }
+  // The per-100 g food a logged name refers to, e.g. "cooked beef" or "ground beef" -> lean beef mince. Every real word
+  // in the name has to match, so mixed dishes ("chicken and rice", "beef shawarma") are left alone.
+  var GENERIC = { cooked: 1, grilled: 1, baked: 1, boiled: 1, fried: 1, roasted: 1, roast: 1, steamed: 1, plain: 1, raw: 1, fresh: 1, homemade: 1, lean: 1, piece: 1, slice: 1, and: 0, of: 1, the: 1, a: 1, my: 1 };
+  var SYN = { ground: 'mince', minced: 'mince', meat: 'beef', rice: 'rice', breast: 'breast', prawn: 'prawn', shrimp: 'shrimp', yogurt: 'yoghurt' };
+  function per100Match(name) {
+    var t = normQ(name).filter(function (w) { return !GENERIC[w] && !/^\d/.test(w); }).map(function (w) { return SYN[w] || w; });
+    if (!t.length || t.indexOf('and') > -1 || t.indexOf('with') > -1 || t.length > 4) return null;
+    var best = null;
+    FOODS.forEach(function (f) {
+      if (f.g !== 100 || (f.unit !== 'g' && f.unit !== 'ml')) return;
+      var hay = (f.name + ' ' + f.kw).toLowerCase();
+      if (!t.every(function (w) { return hay.indexOf(w) > -1; })) return;
+      if (!best) best = f;
+    });
+    return best;
+  }
   function searchFoods(q) {
     var t = normQ(q); if (!t.length) return [];
     var res = [];
@@ -2404,18 +2420,37 @@
       '<button type="button" class="tk-btn block" id="eSave">Save changes</button><button type="button" class="tk-btn ghost block fd-del" id="eDel">' + ICON.trash + 'Remove this food</button></div>';
     var m = modal('Edit food', body);
     if (x.photo_path) sb.storage.from('progress-photos').createSignedUrl(x.photo_path, 3600).then(function (r) { if (r.data && $('ephImg')) $('ephImg').src = r.data.signedUrl; });
-    // Change the amount (e.g. 500 g to 200 g) and the numbers scale with it, as long as the unit stays the same.
+    // Calories follow the weight. If the food is in our per-100 g list (beef, chicken, rice...), the numbers are worked out
+    // from the grams. Otherwise, changing the amount scales the numbers from what was there (500 g to 200 g = 40%).
+    var FLDS = ['eK', 'eP', 'eC', 'eF'], baseAm = null, baseV = {}, manual = false, undoV = null;
     var parseAm = function (t) { var mm = String(t || '').replace(',', '.').match(/(\d+(?:\.\d+)?)/); if (!mm) return null; return { n: parseFloat(mm[1]), u: String(t).replace(mm[0], '').replace(/\s+/g, '').toLowerCase() }; };
-    var FLDS = ['eK', 'eP', 'eC', 'eF'], baseAm = null, baseV = {};
+    var grams = function (t) { var mm = String(t || '').replace(',', '.').toLowerCase().match(/(\d+(?:\.\d+)?)\s*(kg|kilo|g|gr|gm|gms|gram|grams|grammes?|ml)\b/); if (!mm) return null; var n = parseFloat(mm[1]); return /^k/.test(mm[2]) ? n * 1000 : n; };
     var setBase = function () { baseAm = parseAm($('eA').value); FLDS.forEach(function (id) { baseV[id] = num($(id).value); }); };
-    setBase();
-    $('eA').oninput = function () {
-      var a = parseAm(this.value);
+    var put = function (v) { $('eK').value = String(Math.round(v.k)); $('eP').value = String(r1(v.p)); $('eC').value = String(r1(v.c)); $('eF').value = String(r1(v.f)); };
+    var cur = function () { return { k: num($('eK').value) || 0, p: num($('eP').value) || 0, c: num($('eC').value) || 0, f: num($('eF').value) || 0 }; };
+    var dbFor = function (name, g) { var f = per100Match(name); if (!f || !(g > 0)) return null; var q = g / 100; return { food: f, v: { k: f.kcal * q, p: f.p * q, c: f.c * q, f: f.f * q } }; };
+    var hint = function (msg, undo) { $('eAh').innerHTML = msg + (undo ? ' <button type="button" class="tk-link" id="eUndo">Undo</button>' : ''); if (undo) $('eUndo').onclick = function () { put(undoV); setBase(); manual = true; hint('Back to the numbers you had. Change the amount to recalculate.'); }; };
+    var recalc = function () {
+      var am = $('eA').value, g = grams(am), d = manual ? null : dbFor($('eN').value, g);
+      if (d) { put(d.v); setBase(); hint('Worked out for ' + nf(g) + ' g from <b>' + esc(d.food.name) + '</b> (' + nf(d.food.kcal) + ' kcal per 100 g).'); return; }
+      var a = parseAm(am);
       if (!a || !baseAm || !(a.n > 0) || !(baseAm.n > 0) || a.u !== baseAm.u) return;
       var f = a.n / baseAm.n;
       FLDS.forEach(function (id) { var v = baseV[id]; if (v == null) return; $(id).value = id === 'eK' ? String(Math.round(v * f)) : String(r1(v * f)); });
     };
-    FLDS.forEach(function (id) { $(id).addEventListener('change', setBase); });
+    setBase();
+    // On open: if the numbers clearly don't fit the weight (e.g. 1,100 kcal for 200 g of beef), fix them straight away.
+    (function () {
+      var g = grams($('eA').value), d = dbFor($('eN').value, g), k = num($('eK').value);
+      if (!d) return;
+      if (k == null || Math.abs(k - d.v.k) > Math.max(40, d.v.k * 0.25)) {
+        undoV = cur(); put(d.v); setBase();
+        hint('The numbers didn\'t match ' + nf(g) + ' g, so we\'ve updated them from <b>' + esc(d.food.name) + '</b>. Tap Save changes to keep them.', true);
+      } else hint('Change the amount and the calories update from <b>' + esc(d.food.name) + '</b> (' + nf(d.food.kcal) + ' kcal per 100 g).');
+    })();
+    $('eA').oninput = recalc;
+    $('eN').addEventListener('change', function () { if (!manual) recalc(); });
+    FLDS.forEach(function (id) { $(id).addEventListener('input', function () { manual = true; }); $(id).addEventListener('change', setBase); });
     $('eFile').onchange = function () {
       var f = this.files[0]; if (!f) return; newFile = f;
       var img = $('ephImg'); if (!img) { $('eph').insertAdjacentHTML('afterbegin', '<img id="ephImg" alt="Photo of the meal">'); img = $('ephImg'); }
