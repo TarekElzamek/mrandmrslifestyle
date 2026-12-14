@@ -267,6 +267,20 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.97);backdrop-fi
 .tag{display:inline-block;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;border:1px solid rgba(201,168,76,0.3);color:#E8D08A;padding:3px 8px;border-radius:2px;margin:4px 4px 0 0;}
 
 .table-scroll{overflow-x:auto;}
+.pk-badge{display:none}
+@media(max-width:700px){
+.pk-table,.pk-table tbody,.pk-table tr,.pk-table td{display:block;width:100%}
+.pk-table tr:first-child{display:none}
+.pk-table tr{background:#1A1A1A;border:1px solid rgba(201,168,76,.35);border-radius:12px;padding:20px 20px 18px;margin:0 0 16px}
+.pk-table td{border:0;padding:0}
+.pk-table td:first-child strong{display:block;font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:1.5rem;line-height:1.2;color:#fff;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.1)}
+.pk-table td[data-l]::before{content:attr(data-l);display:block;color:#C9A84C;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+.pk-table td[data-l="Price"]{font-size:16px;line-height:1.55;color:#fff;margin-bottom:16px}
+.pk-table td[data-l="Price"] br{display:block;content:"";margin-top:10px}
+.pk-table td[data-l="Best for"]{font-size:15px;line-height:1.6;color:rgba(255,255,255,.75)}
+.pk-badge{display:inline-block;background:#C9A84C;color:#000;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:20px;margin-bottom:10px}
+}
+
 table{width:100%;border-collapse:collapse;margin:20px 0;font-size:15px;}
 th,td{text-align:left;padding:12px;border-bottom:1px solid rgba(255,255,255,0.1);vertical-align:top;}
 th{color:#C9A84C;font-size:13px;letter-spacing:0.05em;text-transform:uppercase;}
@@ -463,11 +477,11 @@ th{color:#C9A84C;font-size:13px;letter-spacing:0.05em;text-transform:uppercase;}
 <section class="band" id="packages">
   <div class="wrap">
     <h2>Online coaching <em>packages &amp; prices</em></h2>
-    <div class="table-scroll"><table>
+    <div class="table-scroll"><table class="pk-table">
       <tr><th>Package</th><th>Price</th><th>Best for</th></tr>
-      <tr><td><strong>Economy Pack</strong></td><td>AED 299 / month · monthly subscription · cancel with 14 days&rsquo; notice</td><td>Ready-made 4-week beginner programme with macro targets and email support. A simple structure to follow.</td></tr>
-      <tr><td><strong>Elite Coaching Experience</strong></td><td>AED 899 / month · 12-week programme, 3 monthly payments<br><strong>Or pay upfront:</strong> AED 2,399 for 3 months · AED 4,299 for 6 months</td><td>Our most popular: a plan built around your goal (fat loss, muscle gain or glutes), weekly check-in calls with Tarek or Chloe, custom nutrition and WhatsApp access.</td></tr>
-      <tr><td><strong>Couples Transformation</strong></td><td>AED 1,499 / month · 12-week programme, 3 monthly payments</td><td>Partners coached side by side: Tarek coaches one, Chloe the other.</td></tr>
+      <tr><td><strong>Economy Pack</strong></td><td data-l="Price">AED 299 / month · monthly subscription · cancel with 14 days&rsquo; notice</td><td data-l="Best for">Ready-made 4-week beginner programme with macro targets and email support. A simple structure to follow.</td></tr>
+      <tr><td><span class="pk-badge">Most popular</span><strong>Elite Coaching Experience</strong></td><td data-l="Price">AED 899 / month · 12-week programme, 3 monthly payments<br><strong>Or pay upfront:</strong> AED 2,399 for 3 months · AED 4,299 for 6 months</td><td data-l="Best for">Our most popular: a plan built around your goal (fat loss, muscle gain or glutes), weekly check-in calls with Tarek or Chloe, custom nutrition and WhatsApp access.</td></tr>
+      <tr><td><strong>Couples Transformation</strong></td><td data-l="Price">AED 1,499 / month · 12-week programme, 3 monthly payments</td><td data-l="Best for">Partners coached side by side: Tarek coaches one, Chloe the other.</td></tr>
     </table></div>
     <p><a href="https://www.mrandmrslifestyle.com/packages.html">Compare every package in detail →</a></p>
   </div>
