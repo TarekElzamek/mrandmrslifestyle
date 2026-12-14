@@ -2398,12 +2398,24 @@
     var body = '<div class="fm">' +
       '<div class="fd-eph" id="eph">' + (x.photo_path ? '<img id="ephImg" alt="Photo of the meal">' : '') + '<label class="qc-photo" for="eFile">' + ICON.camera + '<span><b>' + (x.photo_path ? 'Change photo' : 'Add a photo') + '</b><small>Take a photo or choose one from your phone</small></span></label><input type="file" id="eFile" accept="image/*" class="sr"></div>' +
       '<div class="tk-field"><label for="eN">Food</label><input class="tk-input" id="eN" maxlength="80" value="' + val(x.name) + '"></div>' +
-      '<div class="tk-field"><label for="eA">Amount</label><input class="tk-input" id="eA" maxlength="60" value="' + val(String(x.amount || '').replace(/\s*\((photo estimate|photo)\)/i, '')) + '" placeholder="e.g. 1 plate, 250 g"></div>' +
+      '<div class="tk-field"><label for="eA">Amount</label><input class="tk-input" id="eA" maxlength="60" value="' + val(String(x.amount || '').replace(/\s*\((photo estimate|photo)\)/i, '')) + '" placeholder="e.g. 1 plate, 250 g"><small class="tk-small" id="eAh" style="display:block;margin-top:6px">Change the amount and the calories and macros update for you.</small></div>' +
       '<div class="tk-grid2"><div class="tk-field"><label for="eK">Calories</label><input class="tk-input" id="eK" inputmode="numeric" value="' + val(x.kcal) + '"></div><div class="tk-field"><label for="eP">Protein g</label><input class="tk-input" id="eP" inputmode="decimal" value="' + val(x.protein) + '"></div><div class="tk-field"><label for="eC">Carbs g</label><input class="tk-input" id="eC" inputmode="decimal" value="' + val(x.carbs) + '"></div><div class="tk-field"><label for="eF">Fat g</label><input class="tk-input" id="eF" inputmode="decimal" value="' + val(x.fat) + '"></div></div>' +
       '<div class="tk-grid2"><div class="tk-field"><label for="eM">Meal</label><select class="tk-select" id="eM">' + MEALS.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === x.meal ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div><div class="tk-field"><label for="eD">Day</label><input class="tk-input" type="date" id="eD" value="' + x.date + '" max="' + today() + '"></div></div>' +
       '<button type="button" class="tk-btn block" id="eSave">Save changes</button><button type="button" class="tk-btn ghost block fd-del" id="eDel">' + ICON.trash + 'Remove this food</button></div>';
     var m = modal('Edit food', body);
     if (x.photo_path) sb.storage.from('progress-photos').createSignedUrl(x.photo_path, 3600).then(function (r) { if (r.data && $('ephImg')) $('ephImg').src = r.data.signedUrl; });
+    // Change the amount (e.g. 500 g to 200 g) and the numbers scale with it, as long as the unit stays the same.
+    var parseAm = function (t) { var mm = String(t || '').replace(',', '.').match(/(\d+(?:\.\d+)?)/); if (!mm) return null; return { n: parseFloat(mm[1]), u: String(t).replace(mm[0], '').replace(/\s+/g, '').toLowerCase() }; };
+    var FLDS = ['eK', 'eP', 'eC', 'eF'], baseAm = null, baseV = {};
+    var setBase = function () { baseAm = parseAm($('eA').value); FLDS.forEach(function (id) { baseV[id] = num($(id).value); }); };
+    setBase();
+    $('eA').oninput = function () {
+      var a = parseAm(this.value);
+      if (!a || !baseAm || !(a.n > 0) || !(baseAm.n > 0) || a.u !== baseAm.u) return;
+      var f = a.n / baseAm.n;
+      FLDS.forEach(function (id) { var v = baseV[id]; if (v == null) return; $(id).value = id === 'eK' ? String(Math.round(v * f)) : String(r1(v * f)); });
+    };
+    FLDS.forEach(function (id) { $(id).addEventListener('change', setBase); });
     $('eFile').onchange = function () {
       var f = this.files[0]; if (!f) return; newFile = f;
       var img = $('ephImg'); if (!img) { $('eph').insertAdjacentHTML('afterbegin', '<img id="ephImg" alt="Photo of the meal">'); img = $('ephImg'); }
