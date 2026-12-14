@@ -2266,10 +2266,11 @@
   function normQ(s) { return String(s || '').toLowerCase().replace(/[^\w؀-ۿ\s]/g, ' ').split(/\s+/).filter(Boolean).map(function (w) { return w.length > 3 ? w.replace(/(es|s)$/, '') : w; }); }
   // The per-100 g food a logged name refers to, e.g. "cooked beef" or "ground beef" -> lean beef mince. Every real word
   // in the name has to match, so mixed dishes ("chicken and rice", "beef shawarma") are left alone.
-  var GENERIC = { cooked: 1, grilled: 1, baked: 1, boiled: 1, fried: 1, roasted: 1, roast: 1, steamed: 1, plain: 1, raw: 1, fresh: 1, homemade: 1, lean: 1, piece: 1, slice: 1, and: 0, of: 1, the: 1, a: 1, my: 1 };
-  var SYN = { ground: 'mince', minced: 'mince', meat: 'beef', rice: 'rice', breast: 'breast', prawn: 'prawn', shrimp: 'shrimp', yogurt: 'yoghurt' };
+  var GENERIC = { cooked: 1, grilled: 1, baked: 1, boiled: 1, fried: 1, roasted: 1, roast: 1, steamed: 1, plain: 1, raw: 1, fresh: 1, homemade: 1, piece: 1, slice: 1, and: 0, of: 1, the: 1, a: 1, my: 1 };
+  var SYN = { ground: 'mince', minced: 'mince', meat: 'beef', yogurt: 'yoghurt' };
   function per100Match(name) {
     var t = normQ(name).filter(function (w) { return !GENERIC[w] && !/^\d/.test(w); }).map(function (w) { return SYN[w] || w; });
+    if (t.indexOf('rice') > -1) t = t.filter(function (w) { return w !== 'white'; });
     if (!t.length || t.indexOf('and') > -1 || t.indexOf('with') > -1 || t.length > 4) return null;
     var best = null;
     FOODS.forEach(function (f) {
@@ -2424,7 +2425,7 @@
     // from the grams. Otherwise, changing the amount scales the numbers from what was there (500 g to 200 g = 40%).
     var FLDS = ['eK', 'eP', 'eC', 'eF'], baseAm = null, baseV = {}, manual = false, undoV = null;
     var parseAm = function (t) { var mm = String(t || '').replace(',', '.').match(/(\d+(?:\.\d+)?)/); if (!mm) return null; return { n: parseFloat(mm[1]), u: String(t).replace(mm[0], '').replace(/\s+/g, '').toLowerCase() }; };
-    var grams = function (t) { var mm = String(t || '').replace(',', '.').toLowerCase().match(/(\d+(?:\.\d+)?)\s*(kg|kilo|g|gr|gm|gms|gram|grams|grammes?|ml)\b/); if (!mm) return null; var n = parseFloat(mm[1]); return /^k/.test(mm[2]) ? n * 1000 : n; };
+    var grams = function (t) { if (/^\s*\d+(?:[.,]\d+)?\s*$/.test(String(t || ''))) return parseFloat(String(t).replace(',', '.')); var mm = String(t || '').replace(',', '.').toLowerCase().match(/(\d+(?:\.\d+)?)\s*(kg|kilo|g|gr|gm|gms|gram|grams|grammes?|ml)\b/); if (!mm) return null; var n = parseFloat(mm[1]); return /^k/.test(mm[2]) ? n * 1000 : n; };
     var setBase = function () { baseAm = parseAm($('eA').value); FLDS.forEach(function (id) { baseV[id] = num($(id).value); }); };
     var put = function (v) { $('eK').value = String(Math.round(v.k)); $('eP').value = String(r1(v.p)); $('eC').value = String(r1(v.c)); $('eF').value = String(r1(v.f)); };
     var cur = function () { return { k: num($('eK').value) || 0, p: num($('eP').value) || 0, c: num($('eC').value) || 0, f: num($('eF').value) || 0 }; };
@@ -2460,7 +2461,8 @@
       var n = $('eN').value.trim(), k = parseInt($('eK').value, 10), d = $('eD').value;
       if (!n) return toast('Enter the food name'); if (!(k >= 0 && k <= 5000)) return toast('Enter the calories');
       if (!d || d > today()) return toast('Choose a day up to today');
-      var u = { name: n, amount: $('eA').value.trim() || null, kcal: k, meal: $('eM').value, date: d };
+      var am = $('eA').value.trim(); if (/^\d+(?:[.,]\d+)?$/.test(am) && per100Match(n)) am += ' g';
+      var u = { name: n, amount: am || null, kcal: k, meal: $('eM').value, date: d };
       [['eP', 'protein'], ['eC', 'carbs'], ['eF', 'fat']].forEach(function (q) { var v = num($(q[0]).value); u[q[1]] = v == null ? null : r1(v); });
       this.disabled = true;
       if (newFile) {
