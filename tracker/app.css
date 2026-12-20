@@ -823,7 +823,7 @@ button.wm-tile:hover{border-color:var(--gold)}
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:500;src:url(/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:700;src:url(/fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2')}
 :root{
-  --acc:#D4FF3A;--acc-rgb:212,255,58;--acc-ink:#05070A;
+  --acc:#B9E44A;--acc-rgb:185,228,74;--acc-ink:#05070A;
   --f-head:'Space Grotesk',system-ui,sans-serif;--f-body:'Space Grotesk',system-ui,sans-serif;--f-num:'JetBrains Mono',ui-monospace,monospace;
   --gold:var(--acc);--gold-2:var(--acc);--gold-3:var(--acc);--accent-text:var(--acc);--accent-soft:rgba(var(--acc-rgb),.12);
   --bg:#05070A;--bg-elevated:#0B0F14;--card:rgba(17,23,32,.85);--card-solid:#0E131B;--card-2:#111720;--surface-hover:rgba(255,255,255,.06);
@@ -938,3 +938,7 @@ a{color:var(--acc)}
 .fm .fd-slab+.fd-q{margin-top:6px}
 .fm .fd-own{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--acc)}
 .fm .fd-own svg{width:18px;height:18px}
+/* Soft lime accent with a gentler glow (Dec 2026) */
+.tk-btn{box-shadow:0 0 18px rgba(var(--acc-rgb),.12)}
+.td-cardio svg{box-shadow:none}
+.td-date::before{box-shadow:0 0 8px rgba(var(--acc-rgb),.45)}
