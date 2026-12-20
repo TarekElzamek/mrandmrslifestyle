@@ -74,6 +74,7 @@
     if (box && el.hidden) box.querySelector('.ex-vid-frame').innerHTML = '';
   }
   var ICON_PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>';
+  var ICON_MUSCLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M8 8c1.2-.6 2.5-.9 4-.9s2.8.3 4 .9l1.5 5M8 8l-1.5 5M10 8v6l-1 7M14 8v6l1 7M10 14h4"/></svg>';
   var CATS = []; EX.forEach(function (e) { if (CATS.indexOf(e.cat) < 0) CATS.push(e.cat); });
 
   var S = { user: null, me: null, target: null, tab: 'today', programs: [], workouts: [], body: [], habits: [], hDay: null, food: [], fDay: null, clients: null, draft: null, cal: null, calDay: null, chart: {}, progEx: null, rest: null };
@@ -380,6 +381,7 @@
     h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>' :
       '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Photo or voice</small></span></button>' +
       '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>';
+    if (BR.key !== 'tpr') h += '<button type="button" class="td-cardio td-muscle" id="trainMuscle">' + ICON_MUSCLE + '<span><b>Train a muscle</b><small>Tap the body and get a workout for it</small></span><i aria-hidden="true">›</i></button>';
     h += balanceCard();
     h += todayFoodCard();
     if (prog && (prog.days || []).length) {
@@ -401,6 +403,7 @@
     v.querySelectorAll('[data-startday]').forEach(function (b) { b.onclick = function () { if (S.draft && !confirmBox('You have a workout in progress (' + (S.draft.title || 'Workout') + '). Discard it and start ' + (prog.days[+b.dataset.startday].name || 'this day') + '?')) return; startDraft(prog, +b.dataset.startday); }; });
     if ($('startEmpty')) $('startEmpty').onclick = function () { if (S.draft && !confirmBox('You have a workout in progress. Discard it and start an empty one?')) return; startDraft(null); };
     if ($('logCardio')) $('logCardio').onclick = openQuickCardio;
+    if ($('trainMuscle')) $('trainMuscle').onclick = function () { openMuscleMap(); };
     $('logFood').onclick = function () { openAddFood(); };
     if ($('balHow')) $('balHow').onclick = balanceHelp;
     if ($('balBurn')) $('balBurn').onclick = function () { openBurnSheet(today()); };
@@ -432,8 +435,9 @@
     return '';
   }
 
-  function startDraft(prog, dayIdx) {
+  function startDraft(prog, dayIdx, preset) {
     var d = { started: Date.now(), date: today(), title: 'Workout', programId: null, exercises: [], notes: '' };
+    if (!prog && preset) { d.title = preset.title; preset.names.forEach(function (nm) { d.exercises.push(newDraftEx(nm)); }); }
     if (prog) {
       var day = prog.days[dayIdx]; d.title = day.name || prog.name; d.programId = prog.id; d.dayIdx = dayIdx;
       (day.exercises || []).forEach(function (pe) { d.exercises.push(newDraftEx(pe.name, pe)); });
@@ -3205,10 +3209,161 @@
     }; });
   }
 
+  // ---------- TRAIN A MUSCLE: tap a muscle on the body map, get the exercises for it ----------
+  // Our own drawn body (no outside images). Each muscle is drawn for the right side and mirrored.
+  // m: keywords matched against an exercise's main muscles (the first one counts most); cats: whole categories.
+  var MUS = [
+    { id: 'chest', label: 'Chest', side: 'f', m: ['chest', 'upper chest', 'lower chest', 'inner chest'], cats: ['Chest'] },
+    { id: 'shoulders', label: 'Shoulders', side: 'f', m: ['shoulders', 'front delts', 'side delts', 'front and side delts', 'side and rear delts', 'rotator cuff'] },
+    { id: 'biceps', label: 'Biceps', side: 'f', m: ['biceps'], cats: ['Biceps'] },
+    { id: 'forearms', label: 'Forearms', side: 'fb', m: ['forearms', 'grip'] },
+    { id: 'abs', label: 'Abs', side: 'f', m: ['abs', 'lower abs', 'core', 'deep core'] },
+    { id: 'obliques', label: 'Obliques', side: 'f', m: ['obliques'] },
+    { id: 'quads', label: 'Quads', side: 'f', m: ['quads', 'legs'] },
+    { id: 'adductors', label: 'Inner thighs', side: 'f', m: ['inner thighs'] },
+    { id: 'calves', label: 'Calves', side: 'fb', m: ['calves'] },
+    { id: 'traps', label: 'Traps', side: 'fb', m: ['traps'] },
+    { id: 'reardelts', label: 'Rear delts', side: 'b', m: ['rear delts', 'side and rear delts'] },
+    { id: 'upperback', label: 'Upper back', side: 'b', m: ['upper back', 'mid back'] },
+    { id: 'lats', label: 'Lats', side: 'b', m: ['lats'] },
+    { id: 'lowerback', label: 'Lower back', side: 'b', m: ['lower back'] },
+    { id: 'triceps', label: 'Triceps', side: 'b', m: ['triceps'], cats: ['Triceps'] },
+    { id: 'glutes', label: 'Glutes', side: 'b', m: ['glutes', 'glute medius'], cats: ['Glutes'] },
+    { id: 'hamstrings', label: 'Hamstrings', side: 'b', m: ['hamstrings'] }
+  ];
+  var MUSMAP = {}; MUS.forEach(function (x) { MUSMAP[x.id] = x; });
+  // Right-hand half of each muscle (x from 100 to the right), in a 200 × 440 box per view.
+  var BODY_F = {
+    traps: ['M106,58 C114,66 124,70 136,73 L114,76 C110,72 107,66 106,58 Z'],
+    shoulders: ['M137,73 C151,73 161,85 162,102 C160,111 154,117 147,120 C143,104 136,92 124,81 C127,77 131,74 137,73 Z'],
+    chest: ['M102,80 L122,80 C136,88 145,101 144,118 C133,128 114,129 102,123 Z'],
+    biceps: ['M147,123 C157,120 163,128 163,143 C163,159 159,170 155,177 C149,171 144,158 144,142 C144,134 145,127 147,123 Z'],
+    forearms: ['M155,181 C163,184 169,198 169,213 C168,230 163,246 159,256 L151,256 C148,237 146,215 148,198 C149,190 151,184 155,181 Z'],
+    abs: ['M102,128 L115,128 Q117,128 117,130 L117,145 L102,145 Z', 'M102,149 L117,149 L117,166 L102,166 Z', 'M102,170 L117,170 L117,187 L102,187 Z', 'M102,191 L117,191 L117,207 C113,216 107,221 102,223 Z'],
+    obliques: ['M121,127 C133,131 141,141 142,158 C142,180 137,200 129,213 C125,206 121,196 121,186 Z'],
+    adductors: ['M101,236 C107,244 110,262 110,288 C106,286 102,276 101,262 Z'],
+    quads: ['M108,230 C119,224 133,224 141,233 C145,262 143,300 135,326 C127,335 117,335 112,327 C114,300 114,262 108,230 Z'],
+    calves: ['M112,352 C121,347 131,350 133,366 C134,392 128,412 123,423 L115,423 C110,404 108,377 112,352 Z']
+  };
+  var BODY_B = {
+    traps: ['M100,52 L106,58 C114,66 124,70 138,74 C128,80 118,84 112,88 C108,100 104,116 100,132 Z'],
+    reardelts: ['M138,74 C152,73 161,85 162,102 C160,111 154,117 147,120 C144,106 140,94 132,84 Z'],
+    upperback: ['M114,90 C121,86 128,82 133,85 C141,95 144,106 141,117 C132,116 120,114 112,111 C112,104 113,96 114,90 Z'],
+    lats: ['M104,134 C106,126 109,118 112,114 C122,117 133,119 141,121 C143,142 138,166 122,186 L106,190 C105,172 104,152 104,134 Z'],
+    lowerback: ['M101,170 C104,182 106,190 108,194 L120,190 C121,200 120,208 118,216 L101,216 Z'],
+    triceps: ['M147,123 C157,120 163,128 163,143 C163,159 159,170 155,177 C149,171 144,158 144,142 C144,134 145,127 147,123 Z'],
+    forearms: ['M155,181 C163,184 169,198 169,213 C168,230 163,246 159,256 L151,256 C148,237 146,215 148,198 C149,190 151,184 155,181 Z'],
+    glutes: ['M101,221 C116,213 136,217 141,234 C145,254 135,270 119,271 C109,271 103,265 101,256 Z'],
+    hamstrings: ['M105,277 C116,273 132,273 140,281 C142,304 139,322 133,334 C125,339 115,339 111,333 C105,313 103,293 105,277 Z'],
+    calves: ['M110,347 C122,341 134,345 136,364 C137,384 129,398 123,405 L114,405 C108,391 106,369 110,347 Z']
+  };
+  // Parts that aren't muscles: head, neck, hands, knees, hips, feet, lower legs.
+  var SKIN_F = ['M100,10 C112,10 119,20 119,33 C119,46 111,55 100,55 Z', 'M100,54 L107,54 L108,70 L100,74 Z', 'M152,258 L160,258 C166,266 167,276 162,282 C157,285 151,281 150,272 Z',
+    'M112,328 C120,336 130,336 135,328 C137,338 135,346 131,350 C124,346 116,346 112,350 C111,343 111,335 112,328 Z', 'M100,212 C110,212 122,216 132,222 C120,224 110,228 104,234 L100,236 Z', 'M115,425 L123,425 C126,431 130,434 129,438 L112,438 C112,433 114,429 115,425 Z'];
+  var SKIN_B = ['M100,10 C112,10 119,20 119,33 C119,46 111,55 100,55 Z', 'M152,258 L160,258 C166,266 167,276 162,282 C157,285 151,281 150,272 Z',
+    'M112,335 C120,341 130,341 134,335 L135,346 C126,342 116,342 110,346 Z', 'M114,406 L123,406 L124,426 C127,431 131,434 130,438 L112,438 C112,431 114,426 114,406 Z'];
+  function mirror(d) { return '<path d="' + d + '"/><path d="' + d + '" transform="translate(200,0) scale(-1,1)"/>'; }
+  function bodyView(parts, skin, dx, label) {
+    var shapes = Object.keys(parts).map(function (id) { return parts[id].map(mirror).join(''); }).join('') + skin.map(mirror).join('');
+    var h = '<g transform="translate(' + dx + ',0)"><g class="mm-sil">' + shapes + '</g><g class="mm-skin">' + skin.map(mirror).join('') + '</g>';
+    Object.keys(parts).forEach(function (id) { h += '<g class="mm-m" data-mus="' + id + '" role="button" tabindex="0" aria-label="' + esc(MUSMAP[id].label) + '"><title>' + esc(MUSMAP[id].label) + '</title>' + parts[id].map(mirror).join('') + '</g>'; });
+    return h + '<text x="100" y="458" text-anchor="middle" class="mm-lbl">' + label + '</text></g>';
+  }
+  function bodyMapSvg() {
+    return '<svg class="mm-svg" viewBox="0 0 420 466" role="group" aria-label="Body map. Tap a muscle to see exercises for it.">' + bodyView(BODY_F, SKIN_F, 0, 'FRONT') + bodyView(BODY_B, SKIN_B, 220, 'BACK') + '</svg>';
+  }
+  function exercisesFor(id) {
+    var mu = MUSMAP[id]; if (!mu) return [];
+    return EX.map(function (e, i) {
+      if (e.cat === 'Cardio' || e.cat === 'Mobility') return null;
+      var ms = String(e.m || '').toLowerCase().split(',').map(function (x) { return x.replace(/\(.*?\)/g, '').trim(); });
+      var sc = 0;
+      ms.forEach(function (x, j) { if (mu.m.indexOf(x) > -1) sc = Math.max(sc, j === 0 ? 3 : 1); });
+      if (mu.cats && mu.cats.indexOf(e.cat) > -1) sc = Math.max(sc, 2);
+      // Shoulder presses and raises belong to Shoulders, but rear-delt and trap moves go to their own muscles.
+      if (id === 'shoulders' && e.cat === 'Shoulders' && !/^(rear delts|traps)/.test(ms[0])) sc = Math.max(sc, 2);
+      return sc ? { e: e, sc: sc, v: vidsFor(e.name).length ? 1 : 0, i: i } : null;
+    }).filter(Boolean).sort(function (a, b) { return (b.sc >= 2) - (a.sc >= 2) || b.v - a.v || b.sc - a.sc || a.i - b.i; });
+  }
+  // A ready-made workout: up to n exercises that are different movements (not four kinds of bench press).
+  var EQUIP = /^(barbell|dumbbell|dumbbells|cable|machine|smith|ez-bar|kettlebell|single-leg|single-arm|seated|standing|lying|wide-grip|close-grip|assisted|rope|belt|weighted|band|plate|landmine|lever)$/;
+  function moveKey(name) {
+    var w = name.toLowerCase().replace(/\(.*?\)/g, '').split(/\s+/).filter(function (x) { return x && !EQUIP.test(x); });
+    var tilt = w.indexOf('incline') > -1 ? 'incline ' : w.indexOf('decline') > -1 ? 'decline ' : '';
+    return tilt + (w[w.length - 1] || name).replace(/e?s$/, '');
+  }
+  function varied(list, n) {
+    var out = [], keys = [];
+    list.forEach(function (x) { var k = moveKey(x.e.name); if (out.length < n && keys.indexOf(k) < 0) { out.push(x.e.name); keys.push(k); } });
+    list.forEach(function (x) { if (out.length < Math.min(n, 3) && out.indexOf(x.e.name) < 0) out.push(x.e.name); });
+    return out;
+  }
+  function mainL0(list) { return list.some(function (x) { return x.sc >= 2; }); }
+  function openMuscleMap(startId) {
+    var st = { id: null, picked: [] };
+    var body = '<p class="tk-muted" style="margin:0 0 6px">Tap the muscle you want to train. We\'ll pick a workout for it, and you can change the exercises.</p>' +
+      '<div class="mm-map">' + bodyMapSvg() + '</div>' +
+      '<div class="chips mm-chips" role="group" aria-label="Muscles">' + MUS.map(function (x) { return '<button type="button" data-mc="' + x.id + '" aria-pressed="false">' + esc(x.label) + '</button>'; }).join('') + '</div>' +
+      '<div id="mmRes"></div>';
+    var m = modal('Train a muscle', body);
+    m.querySelector('.modal-box').classList.add('mm-box');
+    function pick(id) {
+      st.id = id; var list = exercisesFor(id), main = list.filter(function (x) { return x.sc >= 2; });
+      st.picked = varied(main.length ? main : list, 4);
+      m.querySelectorAll('[data-mus]').forEach(function (g) { g.classList.toggle('on', g.dataset.mus === id); });
+      m.querySelectorAll('[data-mc]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mc === id)); });
+      ev('tracker_muscle_pick', { muscle: id });
+      draw(list);
+      var r = $('mmRes'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function draw(list) {
+      var mu = MUSMAP[st.id], n = list.filter(function (x) { return x.sc >= 2; }).length;
+      var row = function (x) {
+        var e = x.e, on = st.picked.indexOf(e.name) > -1, hv = x.v;
+        return '<div class="pick-row"><div class="pick-line"><button type="button" class="pick-item mm-ex' + (on ? ' on' : '') + '" data-mx="' + esc(e.name) + '" aria-pressed="' + on + '"><span class="mm-tick" aria-hidden="true">' + (on ? '✓' : '') + '</span><div><b>' + esc(e.name) + '</b><span>' + esc(e.m) + '</span></div></button>' +
+          (hv ? '<button type="button" class="pill gold vid-pill pick-watch" data-watch="' + esc(e.name) + '" aria-expanded="false" aria-label="Watch the ' + esc(e.name) + ' demo">▶ Video</button>' : '') + '</div>' +
+          (hv ? '<div class="pick-vid" hidden>' + videoBox(e.name, 'mm|' + e.name) + '</div>' : '') + '</div>';
+      };
+      var mainL = list.filter(function (x) { return x.sc >= 2; }), alsoL = list.filter(function (x) { return x.sc < 2; }).slice(0, mainL0(list) ? 8 : 30);
+      var h = '<div class="mm-head"><h3 class="tk-h2">' + esc(mu.label) + '</h3><button type="button" class="tk-link" id="mmBack">↑ Change muscle</button></div>';
+      if (!list.length) h += '<div class="tk-empty">No exercises for this muscle yet.</div>';
+      h += mainL.map(row).join('');
+      if (alsoL.length) h += '<p class="tk-label mm-also">' + (mainL.length ? 'Also works the ' + esc(mu.label.toLowerCase()) : 'Exercises') + '</p>' + alsoL.map(row).join('');
+      h += '<div class="mm-go"><button type="button" class="tk-btn block" id="mmGo"></button></div>';
+      $('mmRes').innerHTML = h;
+      function label() { var k = st.picked.length, b = $('mmGo'); b.disabled = !k; b.textContent = !k ? 'Tick the exercises you want' : (S.draft && !S.draft.preview ? 'Add ' + k + (k === 1 ? ' exercise' : ' exercises') + ' to my workout' : 'Start workout · ' + k + (k === 1 ? ' exercise' : ' exercises')); }
+      $('mmRes').querySelectorAll('[data-mx]').forEach(function (b) { b.onclick = function () {
+        var nm = b.dataset.mx, i = st.picked.indexOf(nm); if (i > -1) st.picked.splice(i, 1); else st.picked.push(nm);
+        var on = i < 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('.mm-tick').textContent = on ? '✓' : ''; label();
+      }; });
+      wireVideos($('mmRes'));
+      $('mmRes').querySelectorAll('[data-watch]').forEach(function (b) { b.onclick = function () { var pv = b.closest('.pick-row').querySelector('.pick-vid'); openHow(pv); b.setAttribute('aria-expanded', pv.hidden ? 'false' : 'true'); }; });
+      label();
+      $('mmBack').onclick = function () { m.querySelector('.modal-body').scrollTo({ top: 0, behavior: 'smooth' }); };
+      $('mmGo').onclick = function () {
+        if (!st.picked.length) return;
+        var names = st.picked.slice();
+        if (S.draft && !S.draft.preview) {
+          names.forEach(function (nm) { S.draft.exercises.push(newDraftEx(nm)); }); saveDraft();
+          m.close(); S.overview = false; S.tab = 'today'; render(); window.scrollTo(0, 0); toast('Added to your workout', true); return;
+        }
+        m.close();
+        startDraft(null, null, { title: mu.label + ' workout', names: names });
+      };
+    }
+    m.querySelectorAll('[data-mus]').forEach(function (g) {
+      g.addEventListener('click', function () { pick(g.dataset.mus); });
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g.dataset.mus); } });
+    });
+    m.querySelectorAll('[data-mc]').forEach(function (b) { b.onclick = function () { pick(b.dataset.mc); }; });
+    if (startId && MUSMAP[startId]) pick(startId);
+  }
+
   function renderExercises() {
     var v = $('view'); S.exCat = S.exCat || 'All'; S.exQ = S.exQ || '';
     var withVid = EX.filter(function (e) { return vidsFor(e.name).length; }).length;
     v.innerHTML = '<h1 class="tk-h1">Exercise <em>library</em></h1><p class="tk-sub">' + EX.length + ' exercises, ' + withVid + ' with your own demo videos. Tap one to watch it.</p>' +
+      (BR.key !== 'tpr' ? '<button type="button" class="td-cardio td-muscle" id="xMuscle" style="margin-top:12px">' + ICON_MUSCLE + '<span><b>Pick by muscle</b><small>Tap the body to see exercises for each muscle</small></span><i aria-hidden="true">›</i></button>' : '') +
       '<div class="tk-field"><label class="sr" for="xQ">Search exercises</label><input class="tk-input" id="xQ" type="search" placeholder="Search exercises" value="' + esc(S.exQ) + '"></div>' +
       '<div class="chips" role="group" aria-label="Filter by muscle group">' + ['All', 'With video'].concat(CATS).map(function (c) { return '<button type="button" aria-pressed="' + (S.exCat === c) + '" data-xc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div class="tk-card" id="xList"></div>';
     function draw() {
@@ -3217,6 +3372,7 @@
       $('xList').innerHTML = items.slice(0, 200).map(function (e) { return '<button type="button" class="pick-item" data-xn="' + esc(e.name) + '"><div><b>' + esc(e.name) + (vidsFor(e.name).length ? ' <span class="pill gold vid-pill">▶ Video</span>' : '') + '</b><span>' + esc(e.cat) + ' · ' + esc(e.m) + '</span></div></button>'; }).join('') || '<div class="tk-empty">No match.</div>';
       $('xList').querySelectorAll('[data-xn]').forEach(function (b) { b.onclick = function () { openExercise(b.dataset.xn); }; });
     }
+    if ($('xMuscle')) $('xMuscle').onclick = function () { openMuscleMap(); };
     $('xQ').oninput = function () { S.exQ = this.value; draw(); };
     v.querySelectorAll('[data-xc]').forEach(function (b) { b.onclick = function () { S.exCat = b.dataset.xc; v.querySelectorAll('[data-xc]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
     draw();
