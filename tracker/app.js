@@ -3086,19 +3086,26 @@
     var all = ppAll(), other = viewingOther(), fn = other ? esc(((S.target && (S.target.name || S.target.email)) || 'Client').split(' ')[0]) : '';
     if (!S.ppPose || !all.some(function (b) { return ppPose(b.photo_path) === S.ppPose; })) { var hasP = PP_POSES.filter(function (p) { return all.some(function (b) { return ppPose(b.photo_path) === p[0]; }); })[0]; S.ppPose = hasP ? hasP[0] : (S.ppPose || 'front'); }
     var list = all.filter(function (b) { return ppPose(b.photo_path) === S.ppPose; });
-    var h = '<h1 class="tk-h1">' + (other ? fn + '\'s <em>progress</em>' : 'My <em>progress</em>') + '</h1><p class="tk-sub">' + (other ? 'Progress photos, with the before &amp; after made automatically. Tap ✎ on a photo to change it.' : 'Add a photo every 2 to 4 weeks: same place, same light, same pose. Your before &amp; after builds itself.') + '</p>';
+    var h = '<h1 class="tk-h1">' + (other ? fn + '\'s <em>progress</em>' : 'My <em>progress</em>') + '</h1><p class="tk-sub">' + (other ? 'The whole transformation in one place: body scan, photos side by side and strength.' : 'Your whole transformation in one place: body scan, photos side by side and strength.') + '</p>' + ppTiles();
     h += '<div class="tk-card gold pp-ba"><span class="tk-tag">Before &amp; after</span><div class="chips" role="group" aria-label="Choose pose">' + PP_POSES.map(function (p) { var n = all.filter(function (b) { return ppPose(b.photo_path) === p[0]; }).length; return '<button type="button" data-ppose="' + p[0] + '" aria-pressed="' + (p[0] === S.ppPose) + '">' + p[1] + (n ? ' · ' + n : '') + '</button>'; }).join('') + '</div>';
     if (!list.length) h += '<div class="tk-empty">No ' + S.ppPose + ' photos yet. ' + (other ? 'They\'ll appear here once added.' : 'Add your first one below: it becomes your <b>before</b>.') + '</div>';
     else {
       var bi = Math.min(S.ppB != null ? S.ppB : 0, list.length - 1), ai = S.ppA != null && S.ppA < list.length ? S.ppA : list.length - 1;
       if (ai <= bi && list.length > 1) { bi = 0; ai = list.length - 1; }
-      var B = list[bi], A = list.length > 1 ? list[ai] : null;
+      var B = list[bi], A = list.length > 1 ? list[ai] : null, slide = A && !S.ppAdj && S.ppView !== 'pair';
+      if (A && !S.ppAdj) h += '<div class="pp-seg" role="group" aria-label="How to compare"><button type="button" data-ppview="slider" aria-pressed="' + slide + '">Slider</button><button type="button" data-ppview="pair" aria-pressed="' + !slide + '">Side by side</button></div>';
       function side(row, label) {
         var w = row ? ppWeight(row.date) : null;
         return '<figure class="pp-side">' + (row ? '<button type="button" class="pp-img" data-ppopen="' + esc(row.photo_path) + '" data-ppfr="' + row.id + '" aria-label="Open the ' + label + ' photo full screen"><img data-pp="' + esc(row.photo_path) + '" alt="' + label + ' photo, ' + fmtDay(row.date) + '"' + ppFitCss(ppFit(row)) + '></button>' : '<div class="pp-img pp-wait">' + ICON.camera + '<span>' + (other ? 'Waiting for the next photo' : 'Add your next photo to see your after') + '</span></div>') +
           '<figcaption><b>' + label + '</b>' + (row ? '<span>' + fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (w ? ' · ' + w + ' kg' : '') + '</span><button type="button" class="tk-link pp-edl" data-ppedit="' + row.id + '">' + ICON.pen + ' Edit date or photo</button>' + (S.ppAdj ? '<label class="pp-zl"><span>Zoom</span><input type="range" min="1" max="3" step="0.01" value="' + ppFit(row).z + '" data-ppz="' + row.id + '" aria-label="Zoom the ' + label + ' photo"></label>' : '') : '') + '</figcaption></figure>';
       }
-      h += '<div class="pp-pair">' + side(B, 'Before') + side(A, 'After') + '</div>';
+      if (slide) {
+        var pc = S.ppSplit == null ? 50 : S.ppSplit, wB = ppWeight(B.date), wA = ppWeight(A.date);
+        h += '<div class="pp-slide" id="ppSlide" style="--p:' + pc + '%"><img data-pp="' + esc(A.photo_path) + '" alt="After photo, ' + fmtDay(A.date) + '"' + ppFitCss(ppFit(A)) + '><div class="pp-sb"><img data-pp="' + esc(B.photo_path) + '" alt="Before photo, ' + fmtDay(B.date) + '"' + ppFitCss(ppFit(B)) + '></div>' +
+          '<span class="pp-lb l">Before</span><span class="pp-lb r">After</span><div class="pp-div" aria-hidden="true"><i>‹ ›</i></div>' +
+          '<input type="range" class="pp-rng" id="ppRng" min="0" max="100" value="' + pc + '" aria-label="Drag to compare before and after"></div>' +
+          '<div class="pp-dates"><span><b>Before</b>' + fmtDay(B.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (wB ? ' · ' + wB + ' kg' : '') + '<button type="button" class="tk-link pp-edl" data-ppedit="' + B.id + '">' + ICON.pen + ' Edit</button></span><span><b>After</b>' + fmtDay(A.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (wA ? ' · ' + wA + ' kg' : '') + '<button type="button" class="tk-link pp-edl" data-ppedit="' + A.id + '">' + ICON.pen + ' Edit</button></span></div>';
+      } else h += '<div class="pp-pair">' + side(B, 'Before') + side(A, 'After') + '</div>';
       if (A) {
         var wb = ppWeight(B.date), wa = ppWeight(A.date), dw = wb && wa ? r1(wa - wb) : null;
         h += B.date === A.date ? '<p class="pp-same">Both photos have the same date. Tap <b>Edit date or photo</b> under the before photo and set the day it was really taken.</p>' : '<p class="pp-gap">' + ppGap(B.date, A.date) + ' apart' + (dw ? ' · ' + (dw > 0 ? '+' : '') + dw + ' kg' : '') + '</p>';
@@ -3110,6 +3117,7 @@
       }
     }
     h += '</div>';
+    h += ppChartsHtml();
     // add a photo
     h += '<div class="tk-card" id="ppAdd"><h2 class="tk-h2" style="margin-top:0">Add a progress photo</h2>' +
       '<div class="tk-field"><span class="tk-label" id="ppPl">Pose</span><div class="chips" role="group" aria-labelledby="ppPl">' + PP_POSES.map(function (p) { return '<button type="button" data-ppnew="' + p[0] + '" aria-pressed="' + (p[0] === (S.ppNew || S.ppPose)) + '">' + p[1] + '</button>'; }).join('') + '</div></div>' +
@@ -3122,6 +3130,32 @@
       }).join('') + '</div></div>';
     }
     return h;
+  }
+  // Headline body-scan tiles: latest value and change since the first one.
+  function ppTiles() {
+    var keys = ['body_fat', 'muscle_mass', 'weight', 'fat_mass', 'inbody_score'], out = '';
+    keys.forEach(function (k) {
+      var m = MEAS.filter(function (x) { return x[0] === k; })[0], a = series(S.body || [], k); if (!a.length) return;
+      var f = +a[0][k], n = +a[a.length - 1][k], d = r1(n - f), good = d === 0 || !m[4] ? '' : d * m[4] > 0 ? ' up' : ' down';
+      out += '<div class="pp-tile"><span>' + (k === 'muscle_mass' ? 'Muscle' : k === 'fat_mass' ? 'Fat mass' : k === 'body_fat' ? 'Body fat' : m[1]) + '</span><b>' + n + '<small>' + (m[2] === '/100' ? '' : m[2]) + '</small></b>' + (a.length > 1 ? '<em class="' + good + '">' + (d > 0 ? '+' : '') + d + (m[2] === '/100' ? '' : ' ' + m[2]) + '</em>' : '<em>first scan</em>') + '</div>';
+    });
+    if (!out) return viewingOther() ? '' : '<div class="tk-card pp-noscan"><span>No body scan yet.</span><button type="button" class="tk-link" data-gobody>Log your InBody scan or weight →</button></div>';
+    var since = (S.body || []).filter(function (b) { return b.weight != null || b.body_fat != null || b.muscle_mass != null; })[0];
+    return '<div class="pp-tiles">' + out + '</div><p class="tk-small pp-since">Change since ' + fmtDay(since.date, { day: 'numeric', month: 'short', year: 'numeric' }) + ' · <button type="button" class="tk-link" data-gobody>Log a scan</button></p>';
+  }
+  function ppChartsHtml() {
+    var B = S.body || [], mm = series(B, 'muscle_mass'), fm = series(B, 'fat_mass'), pf = series(B, 'body_fat'), w = series(B, 'weight'), h = '';
+    if (mm.length > 1 || fm.length > 1) h += '<div class="tk-card"><span class="tk-tag">Muscle vs fat (kg)</span><div class="chart-box"><canvas id="dC" role="img" aria-label="Muscle and fat mass over time"></canvas></div></div>';
+    if (pf.length > 1) h += '<div class="tk-card"><span class="tk-tag">Body fat %</span><div class="chart-box"><canvas id="dPF" role="img" aria-label="Body fat percentage over time"></canvas></div></div>';
+    if (w.length > 1) h += '<div class="tk-card"><span class="tk-tag">Weight</span><div class="chart-box"><canvas id="dW" role="img" aria-label="Body weight over time"></canvas></div></div>';
+    return h;
+  }
+  function ppCharts() {
+    if (!window.Chart) return;
+    var B = S.body || [], lab = function (arr) { return dateLabels(arr.map(function (b) { return b.date; })); }, pf = series(B, 'body_fat'), w = series(B, 'weight');
+    if ($('dC')) { var comp = B.filter(function (b) { return b.muscle_mass != null || b.fat_mass != null; }); S.chart.dc = lineChart('dC', lab(comp), [{ label: 'Muscle (kg)', data: comp.map(function (b) { return b.muscle_mass == null ? null : +b.muscle_mass; }) }, { label: 'Fat (kg)', data: comp.map(function (b) { return b.fat_mass == null ? null : +b.fat_mass; }) }]); }
+    if ($('dPF')) S.chart.dpf = lineChart('dPF', lab(pf), [{ label: 'Body fat (%)', data: pf.map(function (b) { return +b.body_fat; }) }]);
+    if ($('dW')) S.chart.dw = lineChart('dW', lab(w), [{ label: 'Weight (kg)', data: w.map(function (b) { return +b.weight; }) }]);
   }
   async function ppUrls(paths) {
     S.ppUrl = S.ppUrl || {}; var now = Date.now();
@@ -3149,6 +3183,18 @@
     if ($('ppShare')) $('ppShare').onclick = ppShareImage;
     if ($('ppAdj')) $('ppAdj').onclick = function () { S.ppAdj = {}; render(); };
     if (S.ppAdj) ppWireAdjust(v);
+    v.querySelectorAll('[data-ppview]').forEach(function (b) { b.onclick = function () { S.ppView = b.dataset.ppview; render(); }; });
+    v.querySelectorAll('[data-gobody]').forEach(function (b) { b.onclick = function () { go('body'); }; });
+    var sl = $('ppSlide');
+    if (sl) {
+      var set = function (pc) { pc = Math.max(0, Math.min(100, pc)); S.ppSplit = pc; sl.style.setProperty('--p', pc + '%'); $('ppRng').value = pc; };
+      var drag = false, at = function (e) { var r = sl.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); };
+      sl.addEventListener('pointerdown', function (e) { drag = true; sl.setPointerCapture(e.pointerId); at(e); });
+      sl.addEventListener('pointermove', function (e) { if (drag) at(e); });
+      ['pointerup', 'pointercancel'].forEach(function (t) { sl.addEventListener(t, function () { drag = false; }); });
+      $('ppRng').oninput = function () { set(+this.value); };
+    }
+    ppCharts();
   }
   // Line-up mode: drag a photo to move it, slider to zoom. Saved to both rows on Save.
   function ppWireAdjust(v) {
@@ -3231,7 +3277,8 @@
   }
   // One shareable picture: before | after side by side, with the dates, in the brand colours.
   async function ppShareImage() {
-    var bS = $('view').querySelectorAll('.pp-pair img'); if (bS.length < 2) return;
+    var bS = $('view').querySelectorAll('.pp-pair img'), sl = $('ppSlide'); if (sl) { var si = sl.querySelectorAll('img'); bS = [si[1], si[0]]; }
+    if (bS.length < 2) return;
     var btn = $('ppShare'); btn.disabled = true;
     try {
       var load = function (src) { return fetch(src).then(function (r) { return r.blob(); }).then(function (bl) { return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = bad; i.src = URL.createObjectURL(bl); }); }); };
@@ -3243,13 +3290,12 @@
       x.fillStyle = gold; x.font = '600 30px Inter, system-ui, sans-serif'; x.textAlign = 'center';
       x.fillText(BR.key === 'tpr' ? 'THE PILATES ROOM' : 'MR & MRS LIFESTYLE', W / 2, 62);
       x.fillStyle = '#f2ede3'; x.font = '400 56px "DM Serif Display", Georgia, serif'; x.fillText('Before & After', W / 2, 124);
-      var caps = $('view').querySelectorAll('.pp-pair figcaption span');
       [0, 1].forEach(function (k) {
-        var img = im[k], dx = pad + k * (cw + pad), fr = bS[k].closest('[data-ppfr]'), f = ppFit(S.body.filter(function (r) { return fr && r.id === fr.dataset.ppfr; })[0]), s = Math.max(cw / img.width, ch / img.height) * f.z, iw = img.width * s, ih = img.height * s, cx = dx + cw / 2 + f.x / 100 * cw, cy = top + ch / 2 + f.y / 100 * ch;
+        var img = im[k], dx = pad + k * (cw + pad), row = S.body.filter(function (r) { return r.photo_path === bS[k].dataset.pp; })[0], f = ppFit(row), wt = row ? ppWeight(row.date) : null, s = Math.max(cw / img.width, ch / img.height) * f.z, iw = img.width * s, ih = img.height * s, cx = dx + cw / 2 + f.x / 100 * cw, cy = top + ch / 2 + f.y / 100 * ch;
         x.save(); x.beginPath(); if (x.roundRect) x.roundRect(dx, top, cw, ch, 22); else x.rect(dx, top, cw, ch); x.clip();
         x.drawImage(img, cx - iw / 2, cy - ih / 2, iw, ih); x.restore();
         x.fillStyle = gold; x.font = '700 30px Inter, system-ui, sans-serif'; x.fillText(k ? 'AFTER' : 'BEFORE', dx + cw / 2, top + ch + 52);
-        x.fillStyle = 'rgba(242,237,227,.75)'; x.font = '400 26px Inter, system-ui, sans-serif'; x.fillText(caps[k] ? caps[k].textContent : '', dx + cw / 2, top + ch + 92);
+        x.fillStyle = 'rgba(242,237,227,.75)'; x.font = '400 26px Inter, system-ui, sans-serif'; x.fillText(row ? fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (wt ? ' · ' + wt + ' kg' : '') : '', dx + cw / 2, top + ch + 92);
       });
       var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.9); });
       var f = new File([blob], 'before-and-after.jpg', { type: 'image/jpeg' });
