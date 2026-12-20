@@ -1,4 +1,8 @@
-/* Mr & Mrs Lifestyle tracker: estimate the calories in a meal from a photo.
+/* Mr & Mrs Lifestyle tracker: estimate the calories in a meal from a photo or a voice note.
+ *
+ * Voice notes (kind "voice_food" / "voice_cardio"): the client records a short message ("200 g grilled chicken,
+ * 100 g rice") or types it, and the same free Gemini model listens to it and returns the same JSON as a photo,
+ * plus "heard" (what it understood) so the client can check it. Audio arrives as a small 16 kHz WAV.
  *
  * Uses Google Gemini on its FREE tier (same key as read-inbody). A signed-in client takes a photo of their meal;
  * we ask Gemini to list each food with an estimated weight and its calories and macros, and return that list so
@@ -47,8 +51,37 @@ async function readBody(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch (e) { return {}; }
 }
 
+// What a client says in a voice note (or types) about a meal.
+const VOICE_FOOD_PROMPT = `This is a voice message (or a typed note) from a fitness client in Dubai saying what they ate or drank. They may speak English, Arabic or a mix of both, with any accent.
+First write down what they said, in the language they spoke. Then list every food or drink they mention, with its calories and macros.
+Amounts: use exactly the amount they say (grams, kg, ml, pieces, slices, cups, spoons, scoops, a plate, a handful). Convert it to grams (or ml for drinks). If they give no amount, use a typical UAE portion and say so in "note".
+Unless they say raw, dry or uncooked, treat weights as the food as eaten: "100 g rice" is cooked rice, "200 g chicken breast" is cooked chicken breast (grilled if they don't say how it was cooked).
+Only count cooking oil, butter or sauce if they mention it. Use standard nutrition values (USDA style).
+Reply with ONLY this JSON object:
+{"heard": what they said, word for word,
+ "is_food": true or false,
+ "items": [{"name": short English name including how it was cooked, "grams": number, "kcal": number, "protein": grams, "carbs": grams, "fat": grams}],
+ "note": one short sentence about anything you had to guess (for example no amount given), or ""}
+Eggs: for eggs also add "count": the number of eggs, and "egg_type": "white" if they say egg whites, otherwise "whole".
+Protein shakes: for a whey or protein shake add "scoops" (1 if not said) and "mixed_with": "milk" if they say milk, otherwise "water".
+Numbers only, no units. If they don't talk about food or drink, return {"heard": what they said, "is_food": false, "items": []}.`;
+
+// What a client says in a voice note (or types) about a cardio session.
+const VOICE_CARDIO_PROMPT = `This is a voice message (or a typed note) from a fitness client in Dubai about a cardio session they did. They may speak English, Arabic or a mix of both, with any accent.
+Write down what they said, in the language they spoke, and pick out the workout totals. Reply with ONLY this JSON object:
+{"heard": what they said, word for word,
+ "is_cardio": true or false,
+ "machine": one of "treadmill", "incline walk", "bike", "cross trainer", "rower", "stairs", "assault bike", "ski erg", "outdoor run", "walk", "other",
+ "minutes": total time in minutes (convert hours, for example 1 hour 10 minutes is 70), or null if not said,
+ "km": distance in kilometres (convert miles x 1.609 and metres / 1000), or null if not said,
+ "kcal": calories burned ONLY if they say a number, otherwise null (never estimate it),
+ "avg_hr": average heart rate if they say it, otherwise null}
+Elliptical or cross trainer is "cross trainer", stair master or stepper is "stairs", spin or cycling machine is "bike", running outside is "outdoor run".
+Numbers only, no units. If they don't describe a cardio session, return {"heard": what they said, "is_cardio": false}.`;
+
 // One call to Gemini with "thinking" switched off (reading numbers off a sheet doesn't need it) and a time limit.
-async function gemini(model, key, img, ms, prompt) {
+// img is the base64 photo or voice note (mime says which); with no img, only the prompt is sent (typed words).
+async function gemini(model, key, img, ms, prompt, mime) {
   const thinking = /gemini-2\.5/.test(model) ? { thinkingBudget: 0 } : /gemini-[3-9]/.test(model) ? { thinkingLevel: 'low' } : null;
   const call = (cfg) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
@@ -56,7 +89,7 @@ async function gemini(model, key, img, ms, prompt) {
       method: 'POST', signal: ctl.signal,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt || PROMPT }] }],
+        contents: [{ parts: (img ? [{ inline_data: { mime_type: mime || 'image/jpeg', data: img } }] : []).concat([{ text: prompt || PROMPT }]) }],
         generationConfig: Object.assign({ temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1200 }, cfg ? { thinkingConfig: cfg } : {})
       })
     }).finally(() => clearTimeout(t));
@@ -103,11 +136,21 @@ module.exports = async (req, res) => {
     if (me.role !== 'coach' && me.access !== 'approved') return send(res, 403, { error: 'not_approved' });
   } catch (e) { return send(res, 502, { error: 'auth_check_failed' }); }
 
-  // 2) The photo
+  // 2) The photo, or the voice note (a short WAV) or typed words
   const body = await readBody(req);
-  const img = String(body.image || '').replace(/^data:image\/\w+;base64,/, '');
-  if (!img || img.length < 1000) return send(res, 400, { error: 'no_image' });
-  if (img.length > 4000000) return send(res, 413, { error: 'image_too_large' });
+  const voice = body.kind === 'voice_food' || body.kind === 'voice_cardio';
+  let img, mime = 'image/jpeg', typed = '';
+  if (voice) {
+    typed = String(body.text || '').trim().slice(0, 600);
+    img = typed ? '' : String(body.audio || '').replace(/^data:audio\/[\w.+-]+;base64,/, '');
+    mime = 'audio/wav';
+    if (!typed && (!img || img.length < 2000)) return send(res, 400, { error: 'no_audio' });
+    if (img && img.length > 4000000) return send(res, 413, { error: 'audio_too_long' });
+  } else {
+    img = String(body.image || '').replace(/^data:image\/\w+;base64,/, '');
+    if (!img || img.length < 1000) return send(res, 400, { error: 'no_image' });
+    if (img.length > 4000000) return send(res, 413, { error: 'image_too_large' });
+  }
 
   // 3) Ask Gemini to read the sheet
   let text = '', detail = '', used = '';
@@ -115,12 +158,13 @@ module.exports = async (req, res) => {
   try {
     const first = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     const tried = [first];
-    const prompt = body.kind === 'cardio' ? CARDIO_PROMPT : PROMPT;
-    let { status, ok, j } = await gemini(first, key, img, Math.min(20000, left()), prompt); used = first;
+    let prompt = body.kind === 'cardio' ? CARDIO_PROMPT : body.kind === 'voice_cardio' ? VOICE_CARDIO_PROMPT : body.kind === 'voice_food' ? VOICE_FOOD_PROMPT : PROMPT;
+    if (typed) prompt += '\n\nThe client typed this instead of recording it: "' + typed.replace(/"/g, "'") + '"';
+    let { status, ok, j } = await gemini(first, key, img, Math.min(20000, left()), prompt, mime); used = first;
     // Busy or slow for a moment: try the same model once more before switching
     if ([500, 502, 503, 504].includes(status) && left() > 30000) {
       await new Promise(ok => setTimeout(ok, 1500));
-      ({ status, ok, j } = await gemini(first, key, img, Math.min(20000, left()), prompt));
+      ({ status, ok, j } = await gemini(first, key, img, Math.min(20000, left()), prompt, mime));
     }
     const r = () => ({ status, ok });
     // Model retired (404), no free allowance (429), busy (500/503) or too slow (504): try other free Flash models,
@@ -132,7 +176,7 @@ module.exports = async (req, res) => {
       for (const m of others) {
         if (left() < 6000) break;
         detail = (j && j.error && j.error.message || '').slice(0, 300);
-        tried.push(m); ({ status, ok, j } = await gemini(m, key, img, Math.min(20000, left() - 2000), prompt)); used = m;
+        tried.push(m); ({ status, ok, j } = await gemini(m, key, img, Math.min(20000, left() - 2000), prompt, mime)); used = m;
         if (ok) break;
       }
     }
@@ -149,8 +193,9 @@ module.exports = async (req, res) => {
   let data;
   try { data = JSON.parse((text.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) { data = {}; }
   const n = (v, max) => { v = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v; return typeof v === 'number' && isFinite(v) && v >= 0 && v <= max ? v : null; };
-  if (body.kind === 'cardio') {
-    const c = { is_cardio: !!data.is_cardio, machine: String(data.machine || '').slice(0, 20), minutes: n(data.minutes, 300), km: n(data.km, 100), kcal: n(data.kcal, 3000), avg_hr: n(data.avg_hr, 230), model: used };
+  const heard = voice ? (typed || String(data.heard || '')).replace(/\s+/g, ' ').trim().slice(0, 400) : undefined;
+  if (body.kind === 'cardio' || body.kind === 'voice_cardio') {
+    const c = { is_cardio: !!data.is_cardio, machine: String(data.machine || '').slice(0, 20), minutes: n(data.minutes, 300), km: n(data.km, 100), kcal: n(data.kcal, 3000), avg_hr: n(data.avg_hr, 230), model: used, heard };
     if (c.minutes != null) c.minutes = Math.round(c.minutes * 10) / 10;
     if (c.km != null) c.km = Math.round(c.km * 100) / 100;
     if (c.kcal != null) c.kcal = Math.round(c.kcal);
@@ -158,7 +203,7 @@ module.exports = async (req, res) => {
     if (c.minutes == null && c.kcal == null && c.km == null) c.is_cardio = false;
     return send(res, 200, c);
   }
-  if (!data.is_food) return send(res, 200, { is_food: false, model: used });
+  if (!data.is_food) return send(res, 200, { is_food: false, model: used, heard });
   const items = (Array.isArray(data.items) ? data.items : []).slice(0, 12).map(it => {
     const o = { name: String(it && it.name || '').slice(0, 60).trim(), grams: n(it.grams, 3000), kcal: n(it.kcal, 4000), protein: n(it.protein, 300), carbs: n(it.carbs, 600), fat: n(it.fat, 300) };
     if (o.grams != null) o.grams = Math.round(o.grams);
@@ -168,5 +213,5 @@ module.exports = async (req, res) => {
     ['protein', 'carbs', 'fat'].forEach(k => { if (o[k] != null) o[k] = Math.round(o[k] * 10) / 10; });
     return o;
   }).filter(o => o.name && o.kcal != null);
-  return send(res, 200, { is_food: true, items, note: String(data.note || '').slice(0, 200), model: used, secs: Math.round((Date.now() - started) / 1000) });
+  return send(res, 200, { is_food: true, items, note: String(data.note || '').slice(0, 200), model: used, heard, secs: Math.round((Date.now() - started) / 1000) });
 };

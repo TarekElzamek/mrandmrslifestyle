@@ -743,8 +743,8 @@ div.pw-thumb{cursor:default}
 /* machine / scoop choices */
 .fm .chips{flex-wrap:wrap;overflow:visible;gap:8px;padding:0}
 .fm .chips button{min-height:40px;padding:8px 16px;font-size:.9rem;border-radius:999px}
-/* Search / Photo / My own: a proper tab bar */
-.fm .fd-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:#0E0E0F;border:1px solid rgba(255,255,255,.1);border-radius:14px}
+/* Search / Photo / Voice / My own: a proper tab bar */
+.fm .fd-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:#0E0E0F;border:1px solid rgba(255,255,255,.1);border-radius:14px}
 .fm .fd-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:600;font-size:.9rem;cursor:pointer}
 .fm .fd-tabs button svg{margin:0;vertical-align:0}
 .fm .fd-tabs button[aria-pressed="true"]{background:linear-gradient(135deg,#E3C673,var(--gold-3));color:#17120A}
@@ -791,3 +791,22 @@ button.wm-tile:hover{border-color:var(--gold)}
 .wm-row label{flex:1;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.9rem}
 .wm-row .tk-input{min-height:48px;text-align:center}
 .wm-row .tk-btn{min-height:48px;padding:0 22px}
+
+/* 4 food tabs: keep them on one line on small phones */
+.fm .fd-tabs button{font-size:.84rem;gap:4px;padding:0 4px}
+@media (max-width:380px){.fm .fd-tabs button svg{display:none}}
+/* Voice notes */
+.vr-mic{margin-top:4px}
+.qc-voice{margin-top:10px;min-height:68px;border-style:solid;border-color:rgba(201,168,76,.35);background:rgba(201,168,76,.04)}
+.qc-voice svg{width:28px;height:28px}
+.vr-rec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;padding:14px 16px;border-radius:14px;border:1.5px solid rgba(229,72,77,.7);background:rgba(229,72,77,.08)}
+.vr-rec[hidden]{display:none}
+.vr-rec b{font-size:1.2rem;font-variant-numeric:tabular-nums;color:var(--text)}
+.vr-rec .tk-small{flex:1;min-width:120px}
+.vr-dot{width:12px;height:12px;border-radius:50%;background:#E5484D;animation:vrpulse 1s ease-in-out infinite}
+@keyframes vrpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.vr-dot{animation:none}}
+.vr-type{margin-top:10px}
+.vr-type summary{cursor:pointer;color:var(--gold);font-size:.88rem;padding:6px 0}
+.vr-type textarea{margin-top:6px;resize:vertical;min-height:64px}
+.vr-heard{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--gold);background:rgba(255,255,255,.04);border-radius:0 10px 10px 0;font-size:.88rem;line-height:1.5;color:var(--text)}

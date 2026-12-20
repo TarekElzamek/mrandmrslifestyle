@@ -745,7 +745,7 @@ div.pw-thumb{cursor:default}
 .fm .chips{flex-wrap:wrap;overflow:visible;gap:8px;padding:0}
 .fm .chips button{min-height:40px;padding:8px 16px;font-size:.9rem;border-radius:999px}
 /* Search / Photo / My own: a proper tab bar */
-.fm .fd-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:#FFFDF9;border:1px solid rgba(58,38,23,0.11);border-radius:14px}
+.fm .fd-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:#FFFDF9;border:1px solid rgba(58,38,23,0.11);border-radius:14px}
 .fm .fd-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:600;font-size:.9rem;cursor:pointer}
 .fm .fd-tabs button svg{margin:0;vertical-align:0}
 .fm .fd-tabs button[aria-pressed="true"]{background:linear-gradient(135deg,#9A6B47,var(--gold-3));color:#FFFDF9}
@@ -838,3 +838,22 @@ body{font-family:'Montserrat',system-ui,sans-serif;background:var(--bg)}
 .jr-dots i.on{background:var(--gold)}
 .jr-next{margin-top:10px}
 .pv-close2{color:#FFFDF9}
+
+/* 4 food tabs: keep them on one line on small phones */
+.fm .fd-tabs button{font-size:.84rem;gap:4px;padding:0 4px}
+@media (max-width:380px){.fm .fd-tabs button svg{display:none}}
+/* Voice notes */
+.vr-mic{margin-top:4px}
+.qc-voice{margin-top:10px;min-height:68px;border-style:solid;border-color:rgba(121,80,51,.35);background:rgba(121,80,51,.04)}
+.qc-voice svg{width:28px;height:28px}
+.vr-rec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;padding:14px 16px;border-radius:14px;border:1.5px solid rgba(196,52,52,.6);background:rgba(196,52,52,.06)}
+.vr-rec[hidden]{display:none}
+.vr-rec b{font-size:1.2rem;font-variant-numeric:tabular-nums;color:var(--text)}
+.vr-rec .tk-small{flex:1;min-width:120px}
+.vr-dot{width:12px;height:12px;border-radius:50%;background:#C43434;animation:vrpulse 1s ease-in-out infinite}
+@keyframes vrpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.vr-dot{animation:none}}
+.vr-type{margin-top:10px}
+.vr-type summary{cursor:pointer;color:var(--gold);font-size:.88rem;padding:6px 0}
+.vr-type textarea{margin-top:6px;resize:vertical;min-height:64px}
+.vr-heard{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--gold);background:rgba(58,38,23,.045);border-radius:0 10px 10px 0;font-size:.88rem;line-height:1.5;color:var(--text)}

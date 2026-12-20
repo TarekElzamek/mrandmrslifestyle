@@ -164,6 +164,7 @@
     clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     moon: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
     camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>',
     trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
   };
 
@@ -376,9 +377,9 @@
     h += '<div class="td-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>';
     h += '<h1 class="td-hello">' + (viewingOther() ? esc(S.target.name || 'Client') + '\'s <em>training</em>' : hello + ', <em>' + esc(name || 'there') + '</em>') + '</h1>';
     if (BR.journey) h += '<div id="tdJourney"></div>';
-    h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Snap your meal or search</small></span></button></div>' :
-      '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Snap the machine screen</small></span></button>' +
-      '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Snap your meal or search</small></span></button></div>';
+    h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>' :
+      '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Photo or voice</small></span></button>' +
+      '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>';
     h += balanceCard();
     h += todayFoodCard();
     if (prog && (prog.days || []).length) {
@@ -711,6 +712,7 @@
     var st = { machine: QC_MACHINES.some(function (m) { return m[0] === lastC; }) ? lastC : 'Treadmill Run', file: null, upload: null, reading: false, closed: false };
     var body = '<p class="tk-muted" style="margin-bottom:12px">Finished your cardio? Take a photo of the machine screen and we\'ll fill in the numbers for you.</p>' +
       '<button type="button" class="qc-photo" id="qcPhoto">' + ICON.camera + '<span><b>Add photo of the screen</b><small>Take a photo or choose one from your phone</small></span></button>' +
+      '<button type="button" class="qc-photo qc-voice" id="qcVoice">' + ICON.mic + '<span><b>Or tell us by voice</b><small>e.g. "20 minutes on the treadmill, 150 calories"</small></span></button><div id="qcVr" hidden></div><div id="qcHeard"></div>' +
       '<div class="qc-prev" id="qcPrev" hidden><img id="qcImg" alt="Your photo of the machine screen"><button type="button" class="tk-link" id="qcChange">Change photo</button></div>' +
       '<div id="qcAi" class="ai-status" role="status" hidden></div>' +
       '<div class="tk-field" style="margin-top:14px"><span class="tk-label" id="qcMl">Machine</span><div class="chips qc-chips" role="group" aria-labelledby="qcMl">' + QC_MACHINES.map(function (m) { return '<button type="button" data-qm="' + esc(m[0]) + '" aria-pressed="' + (m[0] === st.machine) + '">' + esc(m[1]) + '</button>'; }).join('') + '</div></div>' +
@@ -718,7 +720,8 @@
       '<div class="tk-field"><label for="qcDate">Date</label><input class="tk-input" id="qcDate" type="date" value="' + today() + '" max="' + today() + '"></div>' +
       '<div class="tk-field"><label for="qcNote">Note for your coach (optional)</label><input class="tk-input" id="qcNote" maxlength="200" placeholder="e.g. felt strong, incline 10"></div>' +
       '<button type="button" class="tk-btn block" id="qcSave">Save cardio</button>';
-    var m = modal('Log cardio', '<div class="fm">' + body + '</div>', function () { st.closed = true; });
+    var qvr = null;
+    var m = modal('Log cardio', '<div class="fm">' + body + '</div>', function () { st.closed = true; if (qvr) qvr.stop(); });
     function pickMachine(name) { st.machine = name; m.querySelectorAll('[data-qm]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.qm === name ? 'true' : 'false'); }); }
     m.querySelectorAll('[data-qm]').forEach(function (b) { b.onclick = function () { pickMachine(b.dataset.qm); }; });
     function choose() {
@@ -727,6 +730,28 @@
       inp.click();
     }
     $('qcPhoto').onclick = choose; $('qcChange').onclick = choose;
+    // Voice: "I did 20 minutes on the treadmill and burned 150 calories" fills in the machine, minutes, km and calories.
+    var VOICE_MACHINE = { treadmill: 'Treadmill Run', 'incline walk': 'Incline Treadmill Walk', bike: 'Stationary Bike', 'cross trainer': 'Elliptical', rower: 'Rowing Machine', stairs: 'Stairmaster', 'assault bike': 'Assault Bike', 'ski erg': 'Ski Erg', 'outdoor run': 'Outdoor Run', walk: 'Walk' };
+    $('qcVoice').onclick = function () {
+      $('qcVoice').hidden = true; $('qcVr').hidden = false;
+      qvr = voiceBox($('qcVr'), { hint: 'Say the machine, the minutes and the calories if you know them', example: 'e.g. 20 minutes on the treadmill, 2.5 km, burned 150 calories', onSend: async function (payload) {
+        var ai = $('qcAi'); if (!ai || st.closed) return; ai.className = 'ai-status'; ai.hidden = false; $('qcHeard').innerHTML = '';
+        ai.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> ' + (payload.audio ? 'Listening to your message…' : 'Working it out…');
+        try {
+          var j = await voiceRead('voice_cardio', payload);
+          if (st.closed) return;
+          $('qcHeard').innerHTML = heardLine(j.heard);
+          if (!j.is_cardio) { ai.innerHTML = 'We couldn\'t hear a cardio session in that. Try again, e.g. "25 minutes on the bike".'; return; }
+          var n = 0;
+          [['qcMin', j.minutes], ['qcKm', j.km], ['qcKcal', j.kcal != null ? Math.round(j.kcal) : null]].forEach(function (x) { if (x[1] != null) { $(x[0]).value = x[1]; $(x[0]).classList.add('ai-filled'); n++; } });
+          if (VOICE_MACHINE[j.machine]) pickMachine(VOICE_MACHINE[j.machine]);
+          if (j.heard && !$('qcNote').value) $('qcNote').value = ('🎤 ' + j.heard).slice(0, 200);
+          var est = j.kcal == null && j.minutes != null;
+          ai.className = 'ai-status ok'; ai.innerHTML = n ? '✓ Filled in from your message.' + (est ? ' You didn\'t say the calories, so we\'ll work them out from your body weight and time.' : '') + ' Check the numbers, then tap <b>Save cardio</b>.' : 'We couldn\'t catch the minutes. Type them below and tap Save.';
+          ev('tracker_cardio_voice', { kcal: j.kcal || 0, typed: !!payload.text });
+        } catch (e) { if (!st.closed) ai.innerHTML = 'The reader is busy right now. Type the minutes below and tap Save.'; }
+      } });
+    };
     async function gotPhoto(file) {
       st.file = file;
       $('qcImg').src = URL.createObjectURL(file); $('qcPrev').hidden = false; $('qcPhoto').hidden = true;
@@ -750,7 +775,7 @@
     }
     $('qcSave').onclick = async function () {
       var mins = num($('qcMin').value), km = num($('qcKm').value), kc = num($('qcKcal').value);
-      if (!(mins > 0) && !st.file) { toast('Add a photo of the screen, or type the minutes'); $('qcMin').focus(); return; }
+      if (!(mins > 0) && !st.file) { toast('Add a photo of the screen, tell us by voice, or type the minutes'); $('qcMin').focus(); return; }
       if (mins != null && (mins <= 0 || mins > 300)) { toast('Check the minutes'); return; }
       var btn = this; btn.disabled = true; btn.textContent = 'Saving…';
       var path = st.upload ? await st.upload : null;
@@ -1617,6 +1642,77 @@
       img.onerror = function () { bad(new Error('Could not read photo')); }; img.src = url;
     });
   }
+  // ---------- VOICE NOTES: say what you ate or what cardio you did, the free reader works out the numbers ----------
+  // Records up to 60 seconds with the phone's microphone, turns it into a small 16 kHz WAV (every phone's recording
+  // format works that way) and sends it to /api/read-meal. Clients who can't talk can type the same sentence instead.
+  var VOICE_MAX = 60;
+  function voiceOK() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && (window.AudioContext || window.webkitAudioContext)); }
+  function voiceRender(ctx, len, rate, audio) {
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, off = new OAC(1, len, rate), src = off.createBufferSource();
+    src.buffer = audio; src.connect(off.destination); src.start(0);
+    return new Promise(function (ok, bad) { off.oncomplete = function (e) { ok(e.renderedBuffer); }; var p = off.startRendering(); if (p && p.then) p.then(ok, bad); });
+  }
+  async function voiceWav(blob) {
+    var buf = await blob.arrayBuffer(), AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+    var audio = await new Promise(function (ok, bad) { var p = ac.decodeAudioData(buf, ok, bad); if (p && p.then) p.then(ok, bad); });
+    try { ac.close(); } catch (e) {}
+    var rate = 16000, out;
+    try { out = await voiceRender(ac, Math.ceil(audio.duration * rate), rate, audio); }
+    catch (e) { rate = 22050; out = await voiceRender(ac, Math.ceil(audio.duration * rate), rate, audio); }
+    var d = out.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    function str(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+    var bytes = new Uint8Array(ab), bin = '';
+    for (var j = 0; j < bytes.length; j += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(j, j + 0x8000));
+    return { b64: btoa(bin), secs: audio.duration };
+  }
+  // Sends a voice note (audio) or typed words to the reader; tries again if it is busy for a moment.
+  async function voiceRead(kind, payload, onWait) {
+    var r, j, t0 = Date.now();
+    for (var att = 0; att < 3 && (att === 0 || Date.now() - t0 < 40000); att++) {
+      if (att) { if (onWait) onWait(); await new Promise(function (ok) { setTimeout(ok, att * 2500); }); }
+      try {
+        var ses = await sb.auth.getSession(), tok = ses.data && ses.data.session && ses.data.session.access_token;
+        r = await fetch('/api/read-meal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ kind: kind }, payload)) });
+        j = await r.json().catch(function () { return {}; });
+      } catch (ne) { r = { ok: false, status: 0 }; j = {}; }
+      if (r.ok || [400, 401, 403, 413].includes(r.status)) break;
+    }
+    if (!r.ok) { var e = new Error(j.error || 'failed'); e.status = r.status; throw e; }
+    return j;
+  }
+  // The record button. opts: { hint, example, onSend(payload) } where payload is { audio } or { text }.
+  function voiceBox(box, opts) {
+    var id = 'v' + Math.random().toString(36).slice(2, 7), can = voiceOK();
+    box.innerHTML = (can ? '<button type="button" class="qc-photo vr-mic" id="' + id + 'Go">' + ICON.mic + '<span><b>Tap to record</b><small>' + esc(opts.hint) + '</small></span></button>' : '') +
+      '<div class="vr-rec" id="' + id + 'Rec" hidden role="status"><span class="vr-dot" aria-hidden="true"></span><b id="' + id + 'T">0:00</b><span class="tk-small">Listening… speak clearly</span><button type="button" class="tk-btn sm" id="' + id + 'Stop">Stop &amp; send</button></div>' +
+      '<details class="vr-type"' + (can ? '' : ' open') + '><summary>' + (can ? 'Prefer to type it?' : 'Type it here') + '</summary><textarea class="tk-input" id="' + id + 'Txt" rows="2" maxlength="600" placeholder="' + esc(opts.example) + '"></textarea><button type="button" class="tk-btn sm block" id="' + id + 'Send" style="margin-top:8px">Work it out</button></details>';
+    var rec = null, chunks = [], stream = null, timer = null, started = 0;
+    function q(x) { return box.querySelector('#' + id + x); }
+    function stopAll() { if (timer) clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    q('Send').onclick = function () { var t = q('Txt').value.trim(); if (t.length < 3) return toast('Type what you ate or did first'); opts.onSend({ text: t }); };
+    if (!can) return { stop: stopAll };
+    q('Go').onclick = async function () {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { toast('Microphone blocked. Allow the microphone for this site in your phone settings, or type it instead.'); box.querySelector('.vr-type').open = true; return; }
+      chunks = []; try { rec = new MediaRecorder(stream); } catch (e) { stopAll(); toast('Recording isn\'t supported here. Please type it instead.'); box.querySelector('.vr-type').open = true; return; }
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = async function () {
+        stopAll(); q('Rec').hidden = true; q('Go').hidden = false;
+        var blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' });
+        if ((Date.now() - started) < 1200 || blob.size < 1000) return toast('That was too short. Tap record and say it again.');
+        try { var w = await voiceWav(blob); opts.onSend({ audio: w.b64 }); }
+        catch (e) { toast('We couldn\'t use that recording. Please try again or type it.'); box.querySelector('.vr-type').open = true; }
+      };
+      rec.start(); started = Date.now(); q('Go').hidden = true; q('Rec').hidden = false;
+      timer = setInterval(function () { var s2 = Math.floor((Date.now() - started) / 1000); q('T').textContent = Math.floor(s2 / 60) + ':' + ('0' + s2 % 60).slice(-2); if (s2 >= VOICE_MAX && rec.state === 'recording') rec.stop(); }, 250);
+    };
+    q('Stop').onclick = function () { if (rec && rec.state === 'recording') rec.stop(); };
+    return { stop: function () { if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); } stopAll(); } };
+  }
+  function heardLine(t) { return t ? '<p class="vr-heard"><span aria-hidden="true">🎤</span> “' + esc(t) + '”</p>' : ''; }
   async function readInbody(file) {
     var st = $('bAi'); if (!st || !file) return;
     st.className = 'ai-status'; st.hidden = false; st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Reading the InBody sheet… this can take up to 30 seconds. You can keep typing meanwhile.';
@@ -2346,7 +2442,7 @@
     MEALS.forEach(function (m) {
       var it = fDay(d).filter(function (x) { return x.meal === m[0]; }), k = it.reduce(function (a, x) { return a + (x.kcal || 0); }, 0);
       h += '<div class="tk-card fd-meal"><div class="hb-head"><h2 class="tk-h2" style="margin:0">' + m[1] + '</h2><span class="tk-small">' + (k ? nf(k) + ' kcal' : '') + '</span></div>';
-      it.forEach(function (x) { h += '<div class="li">' + (x.photo_path ? '<button type="button" class="fd-th" data-fphoto="' + esc(x.photo_path) + '" aria-label="See the photo of ' + esc(x.name) + '"><img data-fthumb="' + esc(x.photo_path) + '" alt=""></button>' : '') + '<div class="grow"><b>' + esc(x.name) + (!x.photo_path && x.source === 'ai' ? ' <span class="pill" title="Estimated from a photo">📷</span>' : '') + '</b><span class="tk-small">' + (x.amount ? esc(x.amount) + ' · ' : '') + nf(x.kcal) + ' kcal' + (x.protein != null ? ' · ' + r1(+x.protein) + ' g protein' : '') + '</span></div><button type="button" class="tk-icon-btn" data-editf="' + x.id + '" aria-label="Edit ' + esc(x.name) + '">' + ICON.pen + '</button></div>'; });
+      it.forEach(function (x) { h += '<div class="li">' + (x.photo_path ? '<button type="button" class="fd-th" data-fphoto="' + esc(x.photo_path) + '" aria-label="See the photo of ' + esc(x.name) + '"><img data-fthumb="' + esc(x.photo_path) + '" alt=""></button>' : '') + '<div class="grow"><b>' + esc(x.name) + (!x.photo_path && x.source === 'ai' ? (/\(voice/.test(x.amount || '') ? ' <span class="pill" title="Added by voice">🎤</span>' : ' <span class="pill" title="Estimated from a photo">📷</span>') : '') + '</b><span class="tk-small">' + (x.amount ? esc(x.amount) + ' · ' : '') + nf(x.kcal) + ' kcal' + (x.protein != null ? ' · ' + r1(+x.protein) + ' g protein' : '') + '</span></div><button type="button" class="tk-icon-btn" data-editf="' + x.id + '" aria-label="Edit ' + esc(x.name) + '">' + ICON.pen + '</button></div>'; });
       h += '<button type="button" class="tk-btn sm ghost fd-add" data-addmeal="' + m[0] + '">+ Add to ' + m[1].toLowerCase() + '</button></div>';
     });
     var wk = days.map(function (x) { return fTot(x); }).filter(function (t) { return t.n; });
@@ -2506,7 +2602,7 @@
   }
   function openAddFood(meal, date, startTab) {
     meal = meal || mealNow(); date = date || today();
-    var m = modal('Add food', '<div class="fm"><div class="tk-field fd-dayf" style="margin-top:0"><span class="tk-label" id="fDayL">Day</span><div class="chips" role="group" aria-labelledby="fDayL" id="fDays"></div></div><div class="fd-tabs" role="tablist" style="margin-top:16px"><button type="button" role="tab" data-ftab="search" aria-pressed="true">' + ICON.search + 'Search</button><button type="button" role="tab" data-ftab="photo" aria-pressed="false">' + ICON.camera + 'Photo</button><button type="button" role="tab" data-ftab="custom" aria-pressed="false">' + ICON.pen + 'My own</button></div>' +
+    var m = modal('Add food', '<div class="fm"><div class="tk-field fd-dayf" style="margin-top:0"><span class="tk-label" id="fDayL">Day</span><div class="chips" role="group" aria-labelledby="fDayL" id="fDays"></div></div><div class="fd-tabs" role="tablist" style="margin-top:16px"><button type="button" role="tab" data-ftab="search" aria-pressed="true">' + ICON.search + 'Search</button><button type="button" role="tab" data-ftab="photo" aria-pressed="false">' + ICON.camera + 'Photo</button><button type="button" role="tab" data-ftab="voice" aria-pressed="false">' + ICON.mic + 'Voice</button><button type="button" role="tab" data-ftab="custom" aria-pressed="false">' + ICON.pen + 'My own</button></div>' +
       '<div class="tk-field" style="margin-top:6px"><label for="fMeal">Meal</label><select class="tk-select" id="fMeal">' + MEALS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === meal ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div><div id="fPane"></div></div>');
     function meal_() { return $('fMeal').value; }
     function base(o) { return { user_id: S.target.id, date: date, meal: meal_(), source: 'db' }; }
@@ -2520,13 +2616,14 @@
       $('fDayIn').onchange = async function () { var x = this.value; if (!x || x > today()) return; await loadFoodBack(x); date = x; paintDays(); };
     }
     paintDays();
-    function tab(t) { m.querySelectorAll('[data-ftab]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.ftab === t)); }); ({ search: paneSearch, photo: panePhoto, custom: paneCustom })[t](); }
+    var vrec = null; // the voice recorder in the Voice tab, stopped when leaving it
+    function tab(t) { if (vrec) { vrec.stop(); vrec = null; } m.querySelectorAll('[data-ftab]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.ftab === t)); }); ({ search: paneSearch, photo: panePhoto, voice: paneVoice, custom: paneCustom })[t](); }
     m.querySelectorAll('[data-ftab]').forEach(function (b) { b.onclick = function () { tab(b.dataset.ftab); }; });
 
     function paneSearch() {
       var rec = recentFoods();
       $('fPane').innerHTML = '<div class="tk-field fd-q"><label for="fQ" class="sr">Search foods</label>' + ICON.search + '<input class="tk-input" id="fQ" type="search" placeholder="Search foods, e.g. shawarma" autocomplete="off"></div><div id="fRes" class="fd-res">' +
-        (rec.length ? '<p class="tk-label fd-rec">Recent</p>' + rec.map(function (x, i) { var am = String(x.amount || '').replace(/\s*\((photo estimate|photo)\)/i, ''); return '<button type="button" class="pick-item" data-rec="' + i + '" aria-label="Add ' + esc(x.name) + '"><div class="pi-txt"><b>' + esc(x.name) + '</b><span>' + (am ? esc(am) + ' · ' : '') + nf(x.kcal) + ' kcal</span></div><span class="plus" aria-hidden="true">' + ICON.plus + '</span></button>'; }).join('') : '<p class="tk-small" style="margin-top:10px">Type a food to search. Foods marked per 100 g let you enter the exact weight.</p>') + '</div>';
+        (rec.length ? '<p class="tk-label fd-rec">Recent</p>' + rec.map(function (x, i) { var am = String(x.amount || '').replace(/\s*\((photo estimate|photo|voice)\)/i, ''); return '<button type="button" class="pick-item" data-rec="' + i + '" aria-label="Add ' + esc(x.name) + '"><div class="pi-txt"><b>' + esc(x.name) + '</b><span>' + (am ? esc(am) + ' · ' : '') + nf(x.kcal) + ' kcal</span></div><span class="plus" aria-hidden="true">' + ICON.plus + '</span></button>'; }).join('') : '<p class="tk-small" style="margin-top:10px">Type a food to search. Foods marked per 100 g let you enter the exact weight.</p>') + '</div>';
       rec.forEach(function (x, i) { var b = m.querySelector('[data-rec="' + i + '"]'); if (b) b.onclick = async function () { b.disabled = true; var o = base(); ['name', 'amount', 'kcal', 'protein', 'carbs', 'fat', 'source'].forEach(function (k) { o[k] = x[k]; }); o.meal = meal_(); if (await addFoodRows([o])) { toast('Added ' + x.name); done(); } }; });
       var q = $('fQ'); q.focus();
       q.oninput = function () {
@@ -2581,6 +2678,7 @@
       };
     }
     var mealFile = null; // the meal photo, kept with the food so the coach can see it
+    var aiSrc = 'photo'; // where the listed items came from: 'photo' or 'voice'
     var keepPhoto = false; // true when the photo reader failed and the client logs the meal by hand
     async function savePhoto(rows) {
       try {
@@ -2591,7 +2689,7 @@
       } catch (e) { toast('The photo couldn\'t be saved, but your food will be.'); }
     }
     function panePhoto() {
-      keepPhoto = false;
+      keepPhoto = false; aiSrc = 'photo';
       $('fPane').innerHTML = '<p class="tk-muted fd-intro">Take a clear photo from above with the whole plate in view. We\'ll list each food with an estimated portion for you to check before adding.</p><label class="qc-photo" for="fGal" id="fPick">' + ICON.camera + '<span><b>Add photo of your meal</b><small>Take a photo or choose one from your phone</small></span></label><input type="file" id="fGal" accept="image/*" class="sr"><div id="fPrev" class="b-prev" hidden></div><div id="fAi" class="ai-status" role="status" hidden></div><div id="fItems"></div>';
       $('fGal').onchange = async function () {
         var file = this.files[0]; if (!file) return; mealFile = file;
@@ -2624,6 +2722,7 @@
           $('fRetry').onclick = function () { var inp = $('fGal'); try { var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; } catch (x) {} inp.onchange.call({ files: [file] }); };
         }
       };
+    }
       // Eggs are counted, not weighed: per large egg (about 50 g edible) and per egg white.
       var EGG = { whole: { k: 72, p: 6.3, c: 0.4, f: 4.8, one: 'whole egg', many: 'whole eggs' }, white: { k: 17, p: 3.6, c: 0.2, f: 0.1, one: 'egg white', many: 'egg whites' } };
       function isEgg(it) { return it.count != null || (/\b(eggs?|omel+ett?e?s?|frittatas?)\b/i.test(it.name) && !/eggplant|egg ?noodle|egg ?fried rice|scotch/i.test(it.name)); }
@@ -2668,13 +2767,34 @@
         function tot() { var t = { k: 0, p: 0 }; items.forEach(function (it, i) { var c = cur(i); $('aik' + i).textContent = nf(c.kcal) + ' kcal'; if (c.on) { t.k += c.kcal; t.p += c.p || 0; } }); $('fAiTot').innerHTML = '<b>' + nf(t.k) + ' kcal</b><span>' + r1(t.p) + ' g protein in this meal</span>'; }
         box.querySelectorAll('input, select').forEach(function (x) { x.oninput = tot; x.onchange = tot; }); tot();
         $('fAiAdd').onclick = async function () {
-          var rows = []; items.forEach(function (it, i) { var c = cur(i); if (!c.on) return; var o = base(); o.source = 'ai'; o.name = c.name.slice(0, 80); o.amount = c.amount ? c.amount + ' (photo)' : c.g ? c.g + ' g (photo estimate)' : 'photo estimate'; o.kcal = c.kcal; o.protein = c.p; o.carbs = c.c; o.fat = c.f; rows.push(o); });
+          var src = aiSrc;
+          var rows = []; items.forEach(function (it, i) { var c = cur(i); if (!c.on) return; var o = base(); o.source = 'ai'; o.name = c.name.slice(0, 80); o.amount = c.amount ? c.amount + ' (' + src + ')' : c.g ? c.g + ' g (' + src + (src === 'photo' ? ' estimate' : '') + ')' : src + ' estimate'; o.kcal = c.kcal; o.protein = c.p; o.carbs = c.c; o.fat = c.f; rows.push(o); });
           if (!rows.length) return toast('Tick at least one item');
           this.disabled = true;
-          if (mealFile) await savePhoto(rows);
+          if (mealFile && src === 'photo') await savePhoto(rows);
           if (await addFoodRows(rows)) { toast('Meal added'); done(); } else this.disabled = false;
         };
       }
+    // Voice: "200 grams grilled chicken breast, 100 grams rice and 50 grams mixed vegetables" → items to check, then add.
+    function paneVoice() {
+      aiSrc = 'voice';
+      $('fPane').innerHTML = '<p class="tk-muted fd-intro">Tap record and say what you ate, with the amounts. For example: <i>"200 grams grilled chicken breast, 100 grams rice and 50 grams mixed vegetables"</i>. We\'ll work out the calories for you to check before adding.</p><div id="fVr"></div><div id="fAi" class="ai-status" role="status" hidden></div><div id="fHeard"></div><div id="fItems"></div>';
+      vrec = voiceBox($('fVr'), { hint: 'Say the food and how much, e.g. grams or pieces', example: 'e.g. 200 g grilled chicken breast, 100 g rice, 50 g mixed vegetables', onSend: async function (payload) {
+        var st = $('fAi'); if (!st) return; st.className = 'ai-status'; st.hidden = false; $('fHeard').innerHTML = ''; $('fItems').innerHTML = '';
+        st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> ' + (payload.audio ? 'Listening to your message…' : 'Working it out…') + ' this usually takes 5 to 15 seconds.';
+        try {
+          var j = await voiceRead('voice_food', payload, function () { if ($('fAi')) st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Still working on it… one moment.'; });
+          if (!$('fAi') || aiSrc !== 'voice') return;
+          $('fHeard').innerHTML = heardLine(j.heard);
+          if (!j.is_food || !(j.items || []).length) { st.innerHTML = 'We couldn\'t hear any food in that. Try again and say the food and the amount, e.g. "150 grams salmon".'; return; }
+          st.className = 'ai-status ok'; st.innerHTML = '✓ Found ' + j.items.length + ' item' + (j.items.length === 1 ? '' : 's') + '. Check the amounts, then add.' + (j.note ? '<br><span class="tk-small">' + esc(j.note) + '</span>' : '');
+          ev('tracker_meal_voice', { items: j.items.length, typed: !!payload.text });
+          showItems(j.items);
+        } catch (e) {
+          if (!$('fAi')) return;
+          st.innerHTML = e.status === 413 ? 'That message was too long. Please keep it under a minute.' : 'The reader is busy right now. Please try again in a moment, or use 🔍 Search.';
+        }
+      } });
     }
     function paneCustom() {
       $('fPane').innerHTML = '<div class="tk-field"><label for="cN">Food</label><input class="tk-input" id="cN" maxlength="80" placeholder="e.g. Mum\'s chicken machboos"></div><div class="tk-field"><label for="cA">Amount (optional)</label><input class="tk-input" id="cA" maxlength="60" placeholder="e.g. 200 (grams) or 1 plate"></div>' +

@@ -850,6 +850,24 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/workout-tracker(.*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/pilates-room/app(.*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), geolocation=()"
+        }
+      ]
     }
   ],
   "functions": {
