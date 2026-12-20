@@ -942,3 +942,22 @@ a{color:var(--acc)}
 .tk-btn{box-shadow:0 0 18px rgba(var(--acc-rgb),.12)}
 .td-cardio svg{box-shadow:none}
 .td-date::before{box-shadow:0 0 8px rgba(var(--acc-rgb),.45)}
+
+/* Calmer layout: more space, less text */
+.tk-card{padding:22px;margin-top:18px}
+.td-hello{margin-bottom:22px}
+.td-quick{gap:12px;margin:0 0 8px}
+.td-quick .td-cardio{min-height:64px;padding:12px 14px;gap:12px}
+.td-quick .td-cardio b{font-size:1.02rem}
+.bal-how{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:1px solid var(--line-strong);font-size:.85rem;display:inline-flex;align-items:center;justify-content:center}
+.bal-card .bal-row,.bal-tap{margin-top:18px}
+.bal-tap{padding:0;border:0;background:none}
+.bal-tap .bal-bar{height:10px;margin-top:10px}
+.bal-parts{margin-top:8px}
+.bal-res{margin-top:22px;padding:14px 16px}
+.bal-res b{font-size:1.1rem}.bal-res span{margin-top:4px}
+.bal-past{margin-top:16px;gap:10px}
+.bal-past div{padding:12px}
+.fd-ring-row{margin-top:10px}
+.td-tiles{gap:12px;margin-top:18px}
+.td-stats{gap:12px}
