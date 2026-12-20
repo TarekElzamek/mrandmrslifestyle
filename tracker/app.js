@@ -366,7 +366,7 @@
     Object.keys(S.chart).forEach(function (k) { try { S.chart[k].destroy(); } catch (e) {} delete S.chart[k]; });
     ({ today: renderToday, plan: renderPlan, body: renderBody, progress: renderProgress, history: renderHistory, clients: renderClients, hub: renderHub, workouts: renderWorkouts, exercises: renderExercises, menu: renderMenu, habits: renderHabits, food: renderFood, more: renderMore })[S.tab]();
     if (S.tab === 'today' && BR.journey && $('tdJourney')) journeyCard().then(function (html) { var el = $('tdJourney'); if (el && html) el.innerHTML = html; });
-    if (S.tab === 'today' && !isCoach() && !(S.draft && !S.overview)) coachCard().then(function (html) { if (html && S.tab === 'today' && !(S.draft && !S.overview) && !$('view').querySelector('.coach-card')) $('view').insertAdjacentHTML('beforeend', html); });
+    if (S.tab === 'today' && !isCoach() && !(S.draft && !S.overview)) coachCard().then(function (html) { if (html && S.tab === 'today' && !(S.draft && !S.overview) && !$('view').querySelector('.coach-card')) { $('view').insertAdjacentHTML('beforeend', html); if ($('nxCheckin')) $('nxCheckin').onclick = openCheckin; } });
   }
 
   async function backToClients() { S.target = S.me; lsSet('mm_target', null); S.tab = 'clients'; await loadTarget(); }
@@ -383,6 +383,8 @@
     run: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="2"/><path d="M7 21l3.5-6 3 2.5V22M5 12l3.5-4h4.5l2.5 4 3.5 1M10.5 15l2-5.5"/></svg>',
     db: '<svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 9v6M6 6v12M20 6v12M24 9v6M6 12h14"/></svg>',
     cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg>',
+    flex: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M4 9l8 2 8-2M12 11v4l-4 6M12 15l4 6"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
     flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z"/></svg>',
     arm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 18c0-6 2-10 4-12l3 1-1 3-2 1c0 2 1 4 3 4 2-3 6-3 8 0 1 2 0 4-3 4z"/></svg>',
     wheat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 22V6M12 10c-3 0-4-2-4-4 3 0 4 2 4 4zM12 10c3 0 4-2 4-4-3 0-4 2-4 4zM12 15c-3 0-4-2-4-4 3 0 4 2 4 4zM12 15c3 0 4-2 4-4-3 0-4 2-4 4zM12 6V2"/></svg>',
@@ -410,11 +412,11 @@
     if (BR.journey) h += '<div id="tdJourney"></div>';
     h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>';
     // calories in vs out
-    var bal = b.total != null ? b.total - eat : null, frac = b.total ? Math.max(0, Math.min(1, eat / b.total)) : 0;
+    var bal = b.total != null ? b.total - eat : null, fb = calFeedback(bal, plan.goal), frac = b.total ? Math.max(0, Math.min(1, eat / b.total)) : 0;
     h += '<div class="nx-card nx-cal"><div class="nx-head"><b>' + (other ? esc((S.target.name || 'Client').split(' ')[0]) + '\'s calories' : 'Calories In vs Out') + ' · Today</b><button type="button" class="nx-link" id="calMore">View Details ›</button></div>' +
-      '<div class="nx-cal-row"><button type="button" class="nx-side" id="balBurn">' + NXI.flame + '<b>' + (b.total != null ? nf(b.total) : '–') + ' <small>kcal</small></b><span>Burned</span></button>' +
-      '<div class="nx-gauge"><svg viewBox="0 0 160 92" role="img" aria-label="' + (bal == null ? 'Calories burned not available yet' : nf(Math.abs(bal)) + ' kcal ' + (bal >= 0 ? 'deficit' : 'surplus')) + '"><path d="M10 86 A70 70 0 0 1 150 86" fill="none" style="stroke:var(--nx-track,#262626)" stroke-width="11" stroke-linecap="round"/>' + (frac > 0 ? '<path d="M10 86 A70 70 0 0 1 150 86" fill="none" stroke="' + (bal < 0 ? '#e06c5f' : 'var(--gold)') + '" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="' + Math.max(1, Math.round(frac * 100)) + ' 100"/>' : '') + '</svg>' +
-      '<div class="nx-gauge-mid">' + NXI.flame + '<b>' + (bal == null ? '–' : nf(Math.abs(bal))) + ' <small>kcal</small></b><span>' + (bal == null ? 'Add your weight in Body' : bal >= 0 ? 'Deficit' : 'Surplus') + '</span></div></div>' +
+      '<div class="nx-cal-row"><button type="button" class="nx-side" id="balBurn">' + NXI.flame + '<b>' + (b.total != null ? nf(b.total) : '–') + ' <small>kcal</small></b><span>Burned (est.)</span></button>' +
+      '<div class="nx-gauge"><svg viewBox="0 0 160 92" role="img" aria-label="' + (bal == null ? 'Calories burned not available yet' : nf(Math.abs(bal)) + ' kcal ' + (bal >= 0 ? 'deficit' : 'surplus')) + '"><path d="M10 86 A70 70 0 0 1 150 86" fill="none" style="stroke:var(--nx-track,#262626)" stroke-width="11" stroke-linecap="round"/>' + (frac > 0 ? '<path d="M10 86 A70 70 0 0 1 150 86" fill="none" stroke="' + (fb.warn ? '#E0864F' : 'var(--gold)') + '" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="' + Math.max(1, Math.round(frac * 100)) + ' 100"/>' : '') + '</svg>' +
+      '<div class="nx-gauge-mid' + (fb.warn ? ' warn' : '') + '">' + NXI.flame + '<b>' + (bal == null ? '–' : nf(Math.abs(bal))) + ' <small>kcal</small></b><span>' + (bal == null ? 'Add your weight in Body' : (bal >= 0 ? 'Deficit' : 'Surplus') + ' (est.)') + '</span>' + (fb.note ? '<em>' + fb.note + '</em>' : '') + '</div></div>' +
       '<button type="button" class="nx-side" id="balEat">' + NXI.fork + '<b>' + nf(eat) + ' <small>kcal</small></b><span>Eaten</span></button></div></div>';
     // macros
     function mac(icon, label, v, g) {
@@ -508,19 +510,84 @@
       start = '<div class="nx-today-w"><span class="nx-kicker">Today\'s workout</span><h3>Train on your own</h3><p>' + esc(BR.noProgCopy || 'Your coach will add your programme here. You can start a workout yourself any time.') + '</p><div class="nx-btns"><button type="button" class="tk-btn" id="startEmpty">' + ICON.play + 'Start a workout</button></div></div>';
     }
     if (!doneToday && !weekDone) return '<div class="nx-card nx-train">' + start + '</div>';
-    // rest / recovery day
-    var t = fTot(d), plan = nutPlan(), pLeft = !plan.missing && plan.protein ? Math.max(0, Math.round(plan.protein - t.p)) : null;
-    var tips = [
-      ['walk', 'Easy walk, 20 to 30 minutes', 'Keeps you moving and helps your legs recover.'],
-      ['stretch', 'Stretch or mobility, 10 minutes', 'Hips, back and shoulders. Slow and gentle.'],
-      ['protein', pLeft ? pLeft + ' g protein still to eat today' : 'Hit your protein today', 'Protein is what repairs the muscle you trained.'],
-      ['sleep', 'Sleep 7 to 9 hours', 'This is when your body actually rebuilds.'],
-      ['water', 'Drink 2.5 to 3 litres of water', 'More if you sweat a lot in the Dubai heat.']
+    // rest / recovery day: a short checklist that reads the client's own data (nothing extra to type in)
+    var t = fTot(d), plan = nutPlan(), pGoal = !plan.missing && plan.protein ? Math.round(plan.protein) : null;
+    var lastW8 = (S.body || []).filter(function (x) { return x.weight != null; }).slice(-1)[0], kg = lastW8 ? +lastW8.weight : null;
+    var waterL = kg ? Math.round((kg * 0.035 + (doneToday ? 0.5 : 0)) * 10) / 10 : null;
+    var cardioToday = S.workouts.some(function (w) { return w.date === d && isCardioW(w); });
+    var hr = hRow(d), stepsToday = hr && hr.steps ? hr.steps : null;
+    var ticks = lsGet('mm_rec_' + d, {});
+    var items = [
+      { id: 'protein', icon: NXI.arm, title: 'Protein target', auto: true, done: pGoal ? t.p >= pGoal * 0.95 : false,
+        sub: pGoal ? Math.round(t.p) + ' / ' + pGoal + ' g' + (t.p >= pGoal * 0.95 ? ' · Target achieved' : ' · ' + Math.max(0, pGoal - Math.round(t.p)) + ' g to go') : 'Log your meals and we\'ll track it' },
+      { id: 'walk', icon: NXI.run, title: 'Active recovery', done: cardioToday || (stepsToday >= 7000) || !!ticks.walk, auto: cardioToday || stepsToday >= 7000,
+        sub: cardioToday ? 'Done · cardio logged today' : stepsToday >= 7000 ? 'Done · ' + nf(stepsToday) + ' steps' : '20 to 30 minute easy walk' },
+      { id: 'mobility', icon: NXI.flex, title: 'Mobility', done: !!ticks.mobility, sub: '10 minutes of gentle stretching' },
+      { id: 'water', icon: NXI.drop, title: 'Hydration', done: !!ticks.water, sub: waterL ? 'Aim for about ' + waterL + ' litres today' : 'Aim for 2 to 3 litres today' },
+      { id: 'sleep', icon: NXI.moon, title: 'Sleep', info: true, sub: 'Aim for 7 to 9 hours tonight' }
     ];
-    return '<div class="nx-card nx-train nx-rest"><span class="nx-kicker">' + (doneToday ? 'Workout done today ✓' : 'This week\'s training is done ✓') + '</span><h3>Recovery day</h3><p>' + (doneToday ? 'Great work on ' + esc(doneToday.title || 'your workout') + '. ' : 'You\'ve done all ' + g.tW + ' workouts this week. ') + 'Now let your body recover:</p>' +
-      '<ul class="nx-recover">' + tips.map(function (x) { return '<li><b>' + x[1] + '</b><span>' + x[2] + '</span></li>'; }).join('') + '</ul>' +
-      '<div class="nx-btns"><button type="button" class="tk-btn ghost" id="nxWalk">' + NXI.run + 'Log a walk</button><button type="button" class="tk-link" id="nxAnyway">I want to train anyway</button></div>' +
+    var nDone = items.filter(function (x) { return x.done; }).length;
+    return '<div class="nx-card nx-train nx-rest"><span class="nx-kicker">Your recovery plan · ' + nDone + ' of ' + (items.length - 1) + ' done</span><h3>Recovery day</h3><p>' + (doneToday ? 'Session done today: ' + esc(doneToday.title || 'Workout') + '. ' : 'All ' + g.tW + ' workouts done this week. ') + 'Small actions today. Stronger tomorrow.</p>' +
+      '<ul class="nx-check">' + items.map(function (x) {
+        var tick = x.info ? '' : x.auto ? '<span class="nx-tick on" aria-hidden="true">' + ICON.check + '</span>' : '<button type="button" class="nx-tick' + (x.done ? ' on' : '') + '" data-rec="' + x.id + '" aria-pressed="' + !!x.done + '" aria-label="Mark ' + esc(x.title) + ' as done">' + (x.done ? ICON.check : '') + '</button>';
+        return '<li class="' + (x.done ? 'done' : '') + '"><span class="nx-ci">' + x.icon + '</span><span class="nx-ct"><b>' + x.title + '</b><small>' + x.sub + '</small></span>' + tick + '</li>';
+      }).join('') + '</ul>' +
+      '<div class="nx-btns"><button type="button" class="tk-link" id="nxAnyway">I want to train anyway</button></div>' +
       '<div class="nx-start-hidden">' + start + '</div></div>';
+  }
+
+
+  // What the day's calorie balance means depends on the client's goal (a big deficit is not a win when building muscle).
+  function calFeedback(bal, goal) {
+    if (bal == null) return {};
+    goal = goal || 'maintain';
+    if (goal === 'gain') return bal > 300 ? { warn: true, note: 'Eat more to build muscle' } : bal < -600 ? { warn: true, note: 'A bit too much' } : { note: 'On track to build' };
+    if (goal === 'lose') return bal < -100 ? { warn: true, note: 'Over your calories' } : bal > 1200 ? { warn: true, note: 'Very low, eat a bit more' } : bal >= 200 ? { note: 'On track to lose' } : {};
+    return Math.abs(bal) <= 300 ? { note: 'On track' } : { warn: true, note: bal > 0 ? 'Eat a little more' : 'A little over' };
+  }
+
+
+  // Coach card: photo, a message from the coach, WhatsApp and the weekly check-in.
+  function weekCheckin() { var k = weekKey(today()); return (S.body || []).filter(function (x) { return weekKey(x.date) === k && /^Weekly check-in/.test(x.notes || ''); }).slice(-1)[0] || null; }
+  function nxCoachCard(c, wa) {
+    var first = (c.name || 'your coach').split(' ')[0], done = weekCheckin();
+    var msg = c.bio && c.bio.length <= 220 ? c.bio : 'Remember, your results are built through consistency, not just intensity. Make today count.';
+    var role = TPR ? 'Your Pilates coach · ' + esc(BR.name) : 'Head coach · Mr &amp; Mrs Lifestyle';
+    return '<div class="nx-card coach-card nx-coach"><span class="nx-kicker">Your personal coach</span><div class="nx-coach-top">' + avatarHtml(c, 64) + '<div><b>' + esc(c.name || 'Coach') + '</b><span>' + role + '</span></div></div>' +
+      '<p class="nx-coach-msg">\u201c' + esc(msg) + '\u201d</p>' +
+      '<div class="nx-btns"><a class="tk-btn ghost" href="https://wa.me/' + wa + '?text=' + encodeURIComponent('Hi ' + first + ', ') + '" target="_blank" rel="noopener">' + ICON.chat + 'Message ' + esc(first) + '</a>' +
+      '<button type="button" class="tk-btn" id="nxCheckin">' + (done ? ICON.check + 'Check-in sent' : 'Weekly check-in') + '</button></div></div>';
+  }
+  function openCheckin() {
+    var last = (S.body || []).filter(function (x) { return x.weight != null; }).slice(-1)[0], st = { energy: null, sleep: null, training: null };
+    function chips(id, opts) { return '<div class="chips" role="group" aria-label="' + id + '">' + opts.map(function (o) { return '<button type="button" data-ci="' + id + '" data-v="' + o + '" aria-pressed="false">' + o + '</button>'; }).join('') + '</div>'; }
+    var body = '<p class="tk-muted" style="margin-bottom:6px">Takes 30 seconds. Your coach reviews it and adjusts your plan.</p>' +
+      '<div class="tk-field"><label for="ciW">Weight this morning (kg)</label><input class="tk-input" id="ciW" inputmode="decimal" placeholder="' + (last ? last.weight : 'e.g. 72.5') + '"></div>' +
+      '<div class="tk-field"><span class="tk-label">Energy this week</span>' + chips('energy', ['Low', 'OK', 'Good', 'Great']) + '</div>' +
+      '<div class="tk-field"><span class="tk-label">Sleep this week</span>' + chips('sleep', ['Poor', 'OK', 'Good']) + '</div>' +
+      '<div class="tk-field"><span class="tk-label">Training this week</span>' + chips('training', ['Missed most', 'Some', 'All sessions']) + '</div>' +
+      '<div class="tk-field"><label for="ciN">Wins, struggles or questions</label><textarea class="tk-input" id="ciN" rows="3" placeholder="e.g. Felt strong on legs, struggled with snacks at night"></textarea></div>' +
+      '<div class="tk-field"><label for="ciP">Progress photo (optional)</label><input type="file" id="ciP" accept="image/*" class="tk-input"></div>' +
+      '<button type="button" class="tk-btn block" id="ciSave" style="margin-top:12px">Send check-in</button>';
+    var m = modal('Weekly check-in', body);
+    m.querySelectorAll('[data-ci]').forEach(function (b) { b.onclick = function () { st[b.dataset.ci] = b.dataset.v; m.querySelectorAll('[data-ci="' + b.dataset.ci + '"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }; });
+    $('ciSave').onclick = async function () {
+      var w = num($('ciW').value);
+      if (w != null && (w < 30 || w > 300)) { toast('Check your weight: it looks out of range'); return; }
+      var note = ['Weekly check-in', st.energy ? 'Energy: ' + st.energy : '', st.sleep ? 'Sleep: ' + st.sleep : '', st.training ? 'Training: ' + st.training : ''].filter(Boolean).join(' · ') + ($('ciN').value.trim() ? '\n' + $('ciN').value.trim() : '');
+      var row = { user_id: S.target.id, date: today(), notes: note.slice(0, 1000) }; if (w != null) row.weight = w;
+      var file = $('ciP').files[0]; $('ciSave').disabled = true;
+      if (file) { try { var blob = await compress(file), path = S.target.id + '/' + row.date + '-' + Date.now() + '.jpg'; var up = await sb.storage.from('progress-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error; row.photo_path = path; } catch (e) { toast('Photo could not be uploaded, sending the rest'); } }
+      var r = await sb.from('body_logs').insert(row).select().single();
+      $('ciSave').disabled = false;
+      if (r.error) { toast('Could not send: ' + r.error.message); return; }
+      S.body.push(r.data); S.body.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      ev('tracker_weekly_checkin'); notifyCoach('finished', 'Weekly check-in', note.split('\n')[0].replace('Weekly check-in · ', ''));
+      var c = (COACHES || [])[0], wa = ((c && c.phone) || '').replace(/[^\d]/g, '') || BR.wa;
+      m.querySelector('.modal-body').innerHTML = '<div class="nx-ci-done"><span class="nx-tick on" aria-hidden="true">' + ICON.check + '</span><h3>Check-in sent</h3><p class="tk-muted">Your coach can see it in the app. Want to message them too?</p>' +
+        '<a class="tk-btn block" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(note + (w != null ? '\nWeight: ' + w + ' kg' : '')) + '" target="_blank" rel="noopener">Send it on WhatsApp too</a><button type="button" class="tk-btn ghost block" data-close style="margin-top:8px">Done</button></div>';
+      render();
+    };
   }
 
   function renderMore() {
@@ -572,7 +639,7 @@
     if ($('lastW')) $('lastW').onclick = function () { workoutModal(lastW); };
     v.querySelectorAll('[data-startday]').forEach(function (b) { b.onclick = function () { if (S.draft && !confirmBox('You have a workout in progress (' + (S.draft.title || 'Workout') + '). Discard it and start ' + (prog.days[+b.dataset.startday].name || 'this day') + '?')) return; startDraft(prog, +b.dataset.startday); }; });
     if ($('nxFullPlan')) $('nxFullPlan').onclick = function () { go('plan'); };
-    if ($('nxWalk')) $('nxWalk').onclick = openQuickCardio;
+    v.querySelectorAll('[data-rec]').forEach(function (b) { b.onclick = function () { var k = 'mm_rec_' + today(), t = lsGet(k, {}); t[b.dataset.rec] = !t[b.dataset.rec]; lsSet(k, t); render(); }; });
     if ($('nxAnyway')) $('nxAnyway').onclick = function () { $('nxAnyway').closest('.nx-train').classList.add('show-start'); };
     if ($('startEmpty')) $('startEmpty').onclick = function () { if (S.draft && !confirmBox('You have a workout in progress. Discard it and start an empty one?')) return; startDraft(null); };
     if ($('logCardio')) $('logCardio').onclick = openQuickCardio;
@@ -3661,6 +3728,7 @@
     if (!COACHES) { var r = await sb.from('profiles').select('id,name,avatar_url,bio,phone,instagram').eq('role', 'coach'); COACHES = r.data || []; }
     var pool = COACHES.filter(function (x) { return x.name || x.bio; }); var c = (BR.coachName && pool.filter(function (x) { return (x.name || '').toLowerCase().indexOf(BR.coachName.toLowerCase()) > -1; })[0]) || pool[0]; if (!c) return '';
     var wa = (c.phone || '').replace(/[^\d]/g, '');
+    if (NX) return nxCoachCard(c, wa || BR.wa);
     return '<div class="tk-card coach-card"><span class="tk-tag">Your coach</span><div class="tk-row" style="gap:12px;margin-top:8px">' + avatarHtml(c, 56) + '<div style="flex:1;min-width:0"><b>' + esc(c.name || 'Coach') + '</b>' + (c.bio ? '<p class="tk-small" style="margin:4px 0 0">' + esc(c.bio) + '</p>' : '') + '</div></div>' +
       ((wa || c.instagram) ? '<div class="tk-grid2" style="margin-top:12px">' + (wa ? '<a class="tk-btn sm" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + (c.instagram ? '<a class="tk-btn sm plain" href="https://www.instagram.com/' + encodeURIComponent(c.instagram) + '/" target="_blank" rel="noopener">Instagram</a>' : '') + '</div>' : '') + '</div>';
   }

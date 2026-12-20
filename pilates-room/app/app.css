@@ -999,3 +999,28 @@ body.nx .tk-top .tk-who-btn .tk-ava{color:var(--gold)}
 .nx-tile-i .nx-tile-t b{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.nx .nx-hero:has(.nx-chloe){min-height:262px;margin-bottom:-40px}
 body.nx .nx-hero:has(.nx-chloe)~*{position:relative}
+
+/* Recovery checklist, goal-aware calories, coach card, weekly check-in */
+.nx-check{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.nx-check li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#FFFDF9;border:1px solid rgba(58,38,23,.1)}
+.nx-ci{flex:0 0 22px;color:var(--nxg)}.nx-ci svg{width:22px;height:22px;display:block}
+.nx-ct{flex:1;min-width:0}.nx-ct b{display:block;font-size:.84rem;font-weight:600;color:#3A2617}.nx-ct small{display:block;font-size:.72rem;color:#6F5A48;margin-top:2px}
+.nx-check li.done .nx-ci,.nx-check li.done .nx-ct small{color:#3F6B45}
+.nx-tick{flex:0 0 28px;width:28px;height:28px;border-radius:50%;border:1.5px solid rgba(58,38,23,.25);background:#F3ECE3;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;color:#FFFDF9}
+button.nx-tick{min-width:44px;min-height:44px;margin:-8px -8px -8px 0;border:0;background:none}
+button.nx-tick::before{content:"";position:absolute}
+.nx-tick svg{width:16px;height:16px}
+.nx-tick.on{background:#3F6B45;border-color:#3F6B45}
+button.nx-tick:not(.on){background:radial-gradient(circle,rgba(58,38,23,.12) 0 13px,transparent 14px)}
+button.nx-tick.on{background:radial-gradient(circle,#3F6B45 0 14px,transparent 15px)}
+.nx-gauge-mid em{display:block;font-style:normal;font-size:.62rem;color:#3F6B45;margin-top:2px;white-space:nowrap}
+.nx-gauge-mid.warn em{color:#9A4B2F}
+.nx-coach-top{display:flex;align-items:center;gap:14px;margin-top:10px}
+.nx-coach-top b{display:block;font-size:1.15rem;font-weight:600;color:#3A2617}.nx-coach-top span{display:block;font-size:.74rem;color:#6F5A48;margin-top:3px}
+.nx-coach .tk-ava{border:1.5px solid var(--nxg)}
+.nx-coach-msg{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#F3ECE3;font-size:.82rem;line-height:1.5;color:#3A2617}
+.nx-coach .nx-btns .tk-btn svg{width:18px;height:18px}
+.nx-ci-done{text-align:center;padding:10px 0}.nx-ci-done .nx-tick{margin:0 auto 10px;width:52px;height:52px}.nx-ci-done .nx-tick svg{width:26px;height:26px}
+.nx-ci-done h3{margin:0 0 6px}
+.nx-coach-top .tk-ava{flex:0 0 64px;display:flex;align-items:center;justify-content:center;border-radius:50%;object-fit:cover;line-height:1}
+.nx-coach .nx-btns .tk-btn{flex:1 1 0;min-width:0;white-space:nowrap;font-size:.86rem;padding-left:10px;padding-right:10px;gap:6px}
