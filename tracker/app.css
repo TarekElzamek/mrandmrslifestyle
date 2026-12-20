@@ -1001,3 +1001,7 @@ button.nx-tick.on{background:radial-gradient(circle,#7fd3a5 0 14px,transparent 1
 .pp-cell .ph-btn{width:100%}
 .pp-del{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center}
 .pp-del svg{width:16px;height:16px}
+.pp-edl{display:inline-flex;align-items:center;gap:4px;font-size:.82rem;min-height:32px;padding:2px 0}
+.pp-edl svg{width:14px;height:14px}
+.pp-epv{border-radius:14px;overflow:hidden;background:#111;max-height:46vh;display:flex;justify-content:center}
+.pp-epv img{max-width:100%;max-height:46vh;object-fit:contain;display:block}

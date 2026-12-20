@@ -3082,7 +3082,7 @@
     var all = ppAll(), other = viewingOther(), fn = other ? esc(((S.target && S.target.full_name) || 'Client').split(' ')[0]) : '';
     if (!S.ppPose || !all.some(function (b) { return ppPose(b.photo_path) === S.ppPose; })) { var hasP = PP_POSES.filter(function (p) { return all.some(function (b) { return ppPose(b.photo_path) === p[0]; }); })[0]; S.ppPose = hasP ? hasP[0] : (S.ppPose || 'front'); }
     var list = all.filter(function (b) { return ppPose(b.photo_path) === S.ppPose; });
-    var h = '<h1 class="tk-h1">' + (other ? fn + '\'s <em>progress</em>' : 'My <em>progress</em>') + '</h1><p class="tk-sub">' + (other ? 'Progress photos, with the before &amp; after made automatically.' : 'Add a photo every 2 to 4 weeks: same place, same light, same pose. Your before &amp; after builds itself.') + '</p>';
+    var h = '<h1 class="tk-h1">' + (other ? fn + '\'s <em>progress</em>' : 'My <em>progress</em>') + '</h1><p class="tk-sub">' + (other ? 'Progress photos, with the before &amp; after made automatically. Tap ✎ on a photo to change it.' : 'Add a photo every 2 to 4 weeks: same place, same light, same pose. Your before &amp; after builds itself.') + '</p>';
     h += '<div class="tk-card gold pp-ba"><span class="tk-tag">Before &amp; after</span><div class="chips" role="group" aria-label="Choose pose">' + PP_POSES.map(function (p) { var n = all.filter(function (b) { return ppPose(b.photo_path) === p[0]; }).length; return '<button type="button" data-ppose="' + p[0] + '" aria-pressed="' + (p[0] === S.ppPose) + '">' + p[1] + (n ? ' · ' + n : '') + '</button>'; }).join('') + '</div>';
     if (!list.length) h += '<div class="tk-empty">No ' + S.ppPose + ' photos yet. ' + (other ? 'They\'ll appear here once added.' : 'Add your first one below: it becomes your <b>before</b>.') + '</div>';
     else {
@@ -3092,7 +3092,7 @@
       function side(row, label) {
         var w = row ? ppWeight(row.date) : null;
         return '<figure class="pp-side">' + (row ? '<button type="button" class="pp-img" data-ppopen="' + esc(row.photo_path) + '" aria-label="Open the ' + label + ' photo full screen"><img data-pp="' + esc(row.photo_path) + '" alt="' + label + ' photo, ' + fmtDay(row.date) + '"></button>' : '<div class="pp-img pp-wait">' + ICON.camera + '<span>' + (other ? 'Waiting for the next photo' : 'Add your next photo to see your after') + '</span></div>') +
-          '<figcaption><b>' + label + '</b>' + (row ? '<span>' + fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (w ? ' · ' + w + ' kg' : '') + '</span>' : '') + '</figcaption></figure>';
+          '<figcaption><b>' + label + '</b>' + (row ? '<span>' + fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (w ? ' · ' + w + ' kg' : '') + '</span><button type="button" class="tk-link pp-edl" data-ppedit="' + row.id + '">' + ICON.pen + ' Edit</button>' : '') + '</figcaption></figure>';
       }
       h += '<div class="pp-pair">' + side(B, 'Before') + side(A, 'After') + '</div>';
       if (A) {
@@ -3112,7 +3112,7 @@
     if (all.length) {
       h += '<div class="tk-card"><span class="tk-tag">All photos</span><div class="photos">' + all.slice().reverse().map(function (b) {
         var cap = fmtDay(b.date, { day: 'numeric', month: 'short', year: '2-digit' }) + ' · ' + ppPose(b.photo_path);
-        return '<div class="pp-cell"><button type="button" class="ph-btn" data-ppopen="' + esc(b.photo_path) + '" aria-label="Open ' + esc(cap) + ' photo"><figure><img data-pp="' + esc(b.photo_path) + '" alt="Progress photo, ' + esc(cap) + '" loading="lazy"><figcaption>' + esc(cap) + '</figcaption></figure></button><button type="button" class="pp-del" data-ppdel="' + b.id + '" aria-label="Delete the ' + esc(cap) + ' photo">' + ICON.trash + '</button></div>';
+        return '<div class="pp-cell"><button type="button" class="ph-btn" data-ppopen="' + esc(b.photo_path) + '" aria-label="Open ' + esc(cap) + ' photo"><figure><img data-pp="' + esc(b.photo_path) + '" alt="Progress photo, ' + esc(cap) + '" loading="lazy"><figcaption>' + esc(cap) + '</figcaption></figure></button><button type="button" class="pp-del" data-ppedit="' + b.id + '" aria-label="Edit, replace or delete the ' + esc(cap) + ' photo">' + ICON.pen + '</button></div>';
       }).join('') + '</div></div>';
     }
     return h;
@@ -3139,14 +3139,47 @@
       var items = list.map(function (x) { return { url: (m[x.photo_path] || {}).u, cap: fmtDay(x.date, { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + ppPose(x.photo_path) }; }).filter(function (x) { return x.url; });
       var idx = list.map(function (x) { return x.photo_path; }).indexOf(b.dataset.ppopen); if (items.length) openViewer(items, Math.max(0, idx));
     }; });
-    v.querySelectorAll('[data-ppdel]').forEach(function (b) { b.onclick = async function () {
-      if (!confirmBox('Delete this progress photo? This can\'t be undone.')) return;
-      var row = S.body.filter(function (x) { return x.id === b.dataset.ppdel; })[0];
-      var r = await sb.from('body_logs').delete().eq('id', b.dataset.ppdel); if (r.error) { toast('Could not delete: ' + r.error.message); return; }
-      if (row && row.photo_path) await sb.storage.from('progress-photos').remove([row.photo_path]);
-      S.body = S.body.filter(function (x) { return x.id !== b.dataset.ppdel; }); S.ppB = S.ppA = null; toast('Deleted'); render();
-    }; });
+    v.querySelectorAll('[data-ppedit]').forEach(function (b) { b.onclick = function () { ppEdit(b.dataset.ppedit); }; });
     if ($('ppShare')) $('ppShare').onclick = ppShareImage;
+  }
+  // Edit a progress photo: replace the picture, change the pose or date, or delete it.
+  async function ppEdit(id) {
+    var row = S.body.filter(function (x) { return x.id === id; })[0]; if (!row) return;
+    var pose = ppPose(row.photo_path), newFile = null;
+    var body = '<div class="fm"><div class="pp-epv"><img id="ppEImg" alt="The progress photo"></div>' +
+      '<label class="qc-photo" for="ppEFile">' + ICON.camera + '<span><b>Replace photo</b><small>Take a new one or choose one from your phone</small></span></label><input type="file" id="ppEFile" accept="image/*" class="sr">' +
+      '<div class="tk-field"><span class="tk-label" id="ppEPl">Pose</span><div class="chips" role="group" aria-labelledby="ppEPl">' + PP_POSES.map(function (p) { return '<button type="button" data-ppep="' + p[0] + '" aria-pressed="' + (p[0] === pose) + '">' + p[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="tk-field"><label for="ppEDate">Date the photo was taken</label><input class="tk-input" type="date" id="ppEDate" value="' + esc(row.date) + '" max="' + today() + '"></div>' +
+      '<button type="button" class="tk-btn block" id="ppESave">Save changes</button><button type="button" class="tk-btn ghost block fd-del" id="ppEDel">' + ICON.trash + 'Delete this photo</button></div>';
+    var m = modal('Edit progress photo', body), q = function (s) { return m.querySelector(s); };
+    ppUrls([row.photo_path]).then(function (u) { if (u[row.photo_path] && !newFile && q('#ppEImg')) q('#ppEImg').src = u[row.photo_path].u; });
+    m.querySelectorAll('[data-ppep]').forEach(function (b) { b.onclick = function () { pose = b.dataset.ppep; m.querySelectorAll('[data-ppep]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); }; });
+    q('#ppEFile').onchange = function () { var f = this.files[0]; if (!f) return; newFile = f; q('#ppEImg').src = URL.createObjectURL(f); q('.qc-photo b').textContent = 'New photo chosen · tap to change'; };
+    q('#ppESave').onclick = async function () {
+      var btn = this, date = q('#ppEDate').value || row.date, oldPath = row.photo_path, path = oldPath;
+      if (date > today()) { toast('The date can\'t be in the future'); return; }
+      if (!newFile && date === row.date && pose === ppPose(oldPath)) { m.close(); return; }
+      btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        if (newFile || pose !== ppPose(oldPath)) {
+          var blob = newFile ? await compress(newFile) : await fetch((await ppUrls([oldPath]))[oldPath].u).then(function (r) { if (!r.ok) throw new Error('could not copy the photo'); return r.blob(); });
+          path = S.target.id + '/progress/' + pose + '/' + date + '-' + Date.now() + '.jpg';
+          var up = await sb.storage.from('progress-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+        }
+        var r = await sb.from('body_logs').update({ date: date, photo_path: path, notes: 'Progress photo · ' + pose }).eq('id', row.id).select().single();
+        if (r.error) { if (path !== oldPath) await sb.storage.from('progress-photos').remove([path]); throw r.error; }
+        if (path !== oldPath) { sb.storage.from('progress-photos').remove([oldPath]); if (S.ppUrl) delete S.ppUrl[oldPath]; }
+        Object.assign(row, r.data); S.body.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        S.ppPose = pose; S.ppB = S.ppA = null; ev('tracker_progress_photo_edit', { replaced: !!newFile });
+        m.close(); toast('Photo updated'); render();
+      } catch (e) { btn.disabled = false; btn.textContent = 'Save changes'; toast('Could not save: ' + (e.message || e)); }
+    };
+    q('#ppEDel').onclick = async function () {
+      if (!confirmBox('Delete this progress photo? This can\'t be undone.')) return;
+      var r = await sb.from('body_logs').delete().eq('id', row.id); if (r.error) { toast('Could not delete: ' + r.error.message); return; }
+      sb.storage.from('progress-photos').remove([row.photo_path]);
+      S.body = S.body.filter(function (x) { return x.id !== row.id; }); S.ppB = S.ppA = null; m.close(); toast('Photo deleted'); render();
+    };
   }
   async function ppSave(file) {
     var pose = S.ppNew || S.ppPose || 'front', date = ($('ppDate') && $('ppDate').value) || today(), btn = $('ppPick');
