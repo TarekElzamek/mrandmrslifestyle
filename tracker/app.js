@@ -400,9 +400,10 @@
   }
   function nxToday(name, hello) {
     var other = viewingOther(), d = today(), b = burnOn(d), t = fTot(d), eat = Math.round(t.kcal), plan = nutPlan(), goal = plan.missing ? null : plan;
-    var h = '<section class="nx-hero">' +
+    var h = '<section class="nx-hero nx-duo">' +
       '<svg class="nx-ring" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="nxRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4D2"/><stop offset=".18" stop-color="#F3D68A"/><stop offset=".4" stop-color="#D4A64C" stop-opacity=".85"/><stop offset=".58" stop-color="#A8802F" stop-opacity=".35"/><stop offset=".72" stop-color="#8A6A2A" stop-opacity="0"/></linearGradient><linearGradient id="nxShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".9"/><stop offset=".3" stop-color="#E2B85C" stop-opacity=".45"/><stop offset=".5" stop-color="#E2B85C" stop-opacity="0"/></linearGradient><filter id="nxGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs><circle cx="100" cy="100" r="78" fill="none" stroke="url(#nxShine)" stroke-width="5" filter="url(#nxGlow)"/><circle cx="100" cy="100" r="78" fill="none" stroke="url(#nxRing)" stroke-width="1.3"/></svg>' +
-      '<img class="nx-couple" src="/tracker/img/hero-couple2.webp" alt="Chloe and Tarek, Mr &amp; Mrs Lifestyle" width="520" height="393">' +
+      '<img class="nx-him" src="/tracker/img/hero-him.webp" alt="Tarek, head coach at Mr &amp; Mrs Lifestyle" width="400" height="509">' +
+      '<img class="nx-her" src="/tracker/img/hero-her.webp" alt="Chloe, head coach at Mr &amp; Mrs Lifestyle" width="400" height="739">' +
       '<div class="nx-hello"><div class="nx-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>' +
       '<h1>' + (other ? esc(S.target.name || 'Client') + '\'s<br><em>training</em>' : hello + ',<br><em>' + esc(name || 'there') + '</em>') + '</h1>' +
       '<p class="nx-quote">Stay consistent. Progress takes discipline, not perfection.</p></div></section>';
