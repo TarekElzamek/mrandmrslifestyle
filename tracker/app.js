@@ -1348,7 +1348,7 @@
       var h = list.length ? '' : '<div class="tk-empty">No clients found.</div>';
       list.forEach(function (c) {
         var on = isOn(c);
-        h += '<div class="tk-row" style="padding:10px 0;border-bottom:1px solid var(--tk-line,rgba(255,255,255,.08))"><div style="flex:1;min-width:0"><b>' + esc(c.name || 'No name') + '</b><div class="tk-small" style="overflow:hidden;text-overflow:ellipsis">' + esc(c.email || '') + (on ? ' · <span style="color:var(--tk-gold,#C9A84C)">Assigned</span>' : '') + '</div></div>' +
+        h += '<div class="tk-row" style="padding:10px 0;border-bottom:1px solid var(--tk-line,rgba(255,255,255,.08))"><div style="flex:1;min-width:0"><b>' + esc(c.name || 'No name') + '</b><div class="tk-small" style="overflow:hidden;text-overflow:ellipsis">' + esc(c.email || '') + (on ? ' · <span style="color:var(--gold,#C9A84C)">Assigned</span>' : '') + '</div></div>' +
           '<button type="button" class="tk-btn sm' + (on ? ' plain' : '') + '" data-as="' + c.id + '">' + (on ? 'Unassign' : 'Assign') + '</button></div>';
       });
       $('aList').innerHTML = h;
@@ -2426,7 +2426,7 @@
     var t = fTot(today()), plan = nutPlan(), goal = plan.missing ? null : plan;
     var left = goal ? goal.kcal - Math.round(t.kcal) : null, frac = goal ? Math.min(1, t.kcal / goal.kcal) : 0, C = 339.3;
     function mini(label, v, g, cls) { var p = g ? Math.min(100, Math.round(v / g * 100)) : 0; return '<div><div class="fd-mini-top"><span>' + label + '</span><span><b>' + Math.round(v) + '</b>' + (g ? ' / ' + Math.round(g) + ' g' : ' g') + '</span></div><div class="fd-mini ' + cls + (g && v > g * 1.1 ? ' over' : '') + '"><i style="width:' + p + '%"></i></div></div>'; }
-    var ring = '<div class="fd-ring"><svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="' + nf(t.kcal) + (goal ? ' of ' + nf(goal.kcal) : '') + ' kcal eaten"><defs><linearGradient id="fdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0D78C"></stop><stop offset="1" stop-color="#B8923A"></stop></linearGradient></defs><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"></circle>' +
+    var ring = '<div class="fd-ring"><svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="' + nf(t.kcal) + (goal ? ' of ' + nf(goal.kcal) : '') + ' kcal eaten"><defs><linearGradient id="fdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--gold-2,#F0D78C)"></stop><stop offset="1" style="stop-color:var(--gold-3,#B8923A)"></stop></linearGradient></defs><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"></circle>' +
       (frac > 0 ? '<circle cx="64" cy="64" r="54" fill="none" stroke="' + (left != null && left < 0 ? '#e06c5f' : 'url(#fdg)') + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + Math.max(1, Math.round(frac * C)) + ' ' + C + '" transform="rotate(-90 64 64)"></circle>' : '') + '</svg>' +
       '<div class="fd-ring-mid' + (left != null && left < 0 ? ' over' : '') + '"><b>' + (goal ? nf(Math.abs(left)) : nf(t.kcal)) + '</b><span>' + (goal ? (left >= 0 ? 'kcal left' : 'kcal over') : 'kcal eaten') + '</span></div></div>';
     var side = '<div class="fd-ring-side"><div class="fd-eaten">' + (goal ? nf(t.kcal) + ' eaten · goal ' + nf(goal.kcal) : 'Log a body scan to get your daily target') + '</div>' + mini('Protein', t.p, goal && goal.protein, 'p') + mini('Carbs', t.c, goal && goal.carbs, 'c') + mini('Fat', t.f, goal && goal.fat, 'f') + '</div>';
