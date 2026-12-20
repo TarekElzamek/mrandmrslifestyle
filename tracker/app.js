@@ -651,7 +651,7 @@
     if ($('resumeW')) $('resumeW').onclick = function () { S.overview = false; render(); window.scrollTo(0, 0); };
     if ($('discardW')) $('discardW').onclick = function () { if (!confirmBox('Discard this unfinished workout?')) return; stopRest(); S.draft = null; saveDraft(); toast('Workout discarded'); render(); };
     if ($('goBody')) $('goBody').onclick = function () { S.tab = 'body'; render(); };
-    if ($('addProgress')) $('addProgress').onclick = function () { go('body'); setTimeout(function () { var el = $('bDate'); if (el) el.closest('.tk-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); };
+    if ($('addProgress')) $('addProgress').onclick = function () { go('progress'); setTimeout(function () { var el = $('ppAdd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); };
     if ($('nxVoiceGo')) wireNxVoice();
     if ($('nxUndo')) $('nxUndo').onclick = nxUndo;
     if ($('calMore')) $('calMore').onclick = function () { go('food'); };
@@ -3071,17 +3071,141 @@
   }
 
   // ---------- PROGRESS ----------
+  // ---------- PROGRESS PHOTOS: upload with a date and pose; the first and latest photo of each pose become a before & after automatically ----------
+  // Saved as body_logs rows (photo only) so the coach sees them too. Path: <user>/progress/<pose>/<date>-<ts>.jpg
+  var PP_POSES = [['front', 'Front'], ['side', 'Side'], ['back', 'Back']];
+  function ppPose(path) { var m = /\/progress\/(front|side|back)\//.exec(path || ''); return m ? m[1] : null; }
+  function ppAll() { return (S.body || []).filter(function (b) { return ppPose(b.photo_path); }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.created_at < b.created_at ? -1 : 1); }); }
+  function ppWeight(date) { var w = (S.body || []).filter(function (b) { return b.weight != null && b.date <= date; }); return w.length ? w[w.length - 1].weight : null; }
+  function ppGap(a, b) { var d = Math.round((new Date(b) - new Date(a)) / 864e5); return d >= 14 ? Math.round(d / 7) + ' weeks' : d + (d === 1 ? ' day' : ' days'); }
+  function progressPhotosHtml() {
+    var all = ppAll(), other = viewingOther(), fn = other ? esc(((S.target && S.target.full_name) || 'Client').split(' ')[0]) : '';
+    if (!S.ppPose || !all.some(function (b) { return ppPose(b.photo_path) === S.ppPose; })) { var hasP = PP_POSES.filter(function (p) { return all.some(function (b) { return ppPose(b.photo_path) === p[0]; }); })[0]; S.ppPose = hasP ? hasP[0] : (S.ppPose || 'front'); }
+    var list = all.filter(function (b) { return ppPose(b.photo_path) === S.ppPose; });
+    var h = '<h1 class="tk-h1">' + (other ? fn + '\'s <em>progress</em>' : 'My <em>progress</em>') + '</h1><p class="tk-sub">' + (other ? 'Progress photos, with the before &amp; after made automatically.' : 'Add a photo every 2 to 4 weeks: same place, same light, same pose. Your before &amp; after builds itself.') + '</p>';
+    h += '<div class="tk-card gold pp-ba"><span class="tk-tag">Before &amp; after</span><div class="chips" role="group" aria-label="Choose pose">' + PP_POSES.map(function (p) { var n = all.filter(function (b) { return ppPose(b.photo_path) === p[0]; }).length; return '<button type="button" data-ppose="' + p[0] + '" aria-pressed="' + (p[0] === S.ppPose) + '">' + p[1] + (n ? ' · ' + n : '') + '</button>'; }).join('') + '</div>';
+    if (!list.length) h += '<div class="tk-empty">No ' + S.ppPose + ' photos yet. ' + (other ? 'They\'ll appear here once added.' : 'Add your first one below: it becomes your <b>before</b>.') + '</div>';
+    else {
+      var bi = Math.min(S.ppB != null ? S.ppB : 0, list.length - 1), ai = S.ppA != null && S.ppA < list.length ? S.ppA : list.length - 1;
+      if (ai <= bi && list.length > 1) { bi = 0; ai = list.length - 1; }
+      var B = list[bi], A = list.length > 1 ? list[ai] : null;
+      function side(row, label) {
+        var w = row ? ppWeight(row.date) : null;
+        return '<figure class="pp-side">' + (row ? '<button type="button" class="pp-img" data-ppopen="' + esc(row.photo_path) + '" aria-label="Open the ' + label + ' photo full screen"><img data-pp="' + esc(row.photo_path) + '" alt="' + label + ' photo, ' + fmtDay(row.date) + '"></button>' : '<div class="pp-img pp-wait">' + ICON.camera + '<span>' + (other ? 'Waiting for the next photo' : 'Add your next photo to see your after') + '</span></div>') +
+          '<figcaption><b>' + label + '</b>' + (row ? '<span>' + fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (w ? ' · ' + w + ' kg' : '') + '</span>' : '') + '</figcaption></figure>';
+      }
+      h += '<div class="pp-pair">' + side(B, 'Before') + side(A, 'After') + '</div>';
+      if (A) {
+        var wb = ppWeight(B.date), wa = ppWeight(A.date), dw = wb && wa ? r1(wa - wb) : null;
+        h += '<p class="pp-gap">' + ppGap(B.date, A.date) + ' apart' + (dw ? ' · ' + (dw > 0 ? '+' : '') + dw + ' kg' : '') + '</p>';
+        var opt = function (sel, lim) { return list.map(function (r, i) { return lim(i) ? '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + fmtDay(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) + '</option>' : ''; }).join(''); };
+        if (list.length > 2) h += '<div class="tk-grid2 pp-pick"><div class="tk-field"><label for="ppB">Before</label><select class="tk-select" id="ppB">' + opt(bi, function (i) { return i < ai; }) + '</select></div><div class="tk-field"><label for="ppA">After</label><select class="tk-select" id="ppA">' + opt(ai, function (i) { return i > bi; }) + '</select></div></div>';
+        h += '<button type="button" class="tk-btn ghost block" id="ppShare" style="margin-top:12px">' + ICON.camera + 'Save before &amp; after image</button>';
+      }
+    }
+    h += '</div>';
+    // add a photo
+    h += '<div class="tk-card" id="ppAdd"><h2 class="tk-h2" style="margin-top:0">Add a progress photo</h2>' +
+      '<div class="tk-field"><span class="tk-label" id="ppPl">Pose</span><div class="chips" role="group" aria-labelledby="ppPl">' + PP_POSES.map(function (p) { return '<button type="button" data-ppnew="' + p[0] + '" aria-pressed="' + (p[0] === (S.ppNew || S.ppPose)) + '">' + p[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="tk-field"><label for="ppDate">Date the photo was taken</label><input class="tk-input" type="date" id="ppDate" value="' + today() + '" max="' + today() + '"></div>' +
+      '<button type="button" class="qc-photo" id="ppPick" style="margin-top:12px">' + ICON.camera + '<span><b>Take or choose a photo</b><small>It\'s saved straight away. Only you and your coach can see it.</small></span></button><input type="file" id="ppFile" accept="image/*" class="sr"></div>';
+    if (all.length) {
+      h += '<div class="tk-card"><span class="tk-tag">All photos</span><div class="photos">' + all.slice().reverse().map(function (b) {
+        var cap = fmtDay(b.date, { day: 'numeric', month: 'short', year: '2-digit' }) + ' · ' + ppPose(b.photo_path);
+        return '<div class="pp-cell"><button type="button" class="ph-btn" data-ppopen="' + esc(b.photo_path) + '" aria-label="Open ' + esc(cap) + ' photo"><figure><img data-pp="' + esc(b.photo_path) + '" alt="Progress photo, ' + esc(cap) + '" loading="lazy"><figcaption>' + esc(cap) + '</figcaption></figure></button><button type="button" class="pp-del" data-ppdel="' + b.id + '" aria-label="Delete the ' + esc(cap) + ' photo">' + ICON.trash + '</button></div>';
+      }).join('') + '</div></div>';
+    }
+    return h;
+  }
+  async function ppUrls(paths) {
+    S.ppUrl = S.ppUrl || {}; var now = Date.now();
+    var need = paths.filter(function (p) { var c = S.ppUrl[p]; return !c || c.t < now - 50 * 60e3; });
+    if (need.length) { var r = await sb.storage.from('progress-photos').createSignedUrls(need, 3600); (r.data || []).forEach(function (x, i) { if (x.signedUrl) S.ppUrl[need[i]] = { u: x.signedUrl, t: now }; }); }
+    return S.ppUrl;
+  }
+  function wireProgressPhotos() {
+    var v = $('view'), all = ppAll();
+    v.querySelectorAll('[data-ppose]').forEach(function (b) { b.onclick = function () { S.ppPose = b.dataset.ppose; S.ppNew = S.ppPose; S.ppB = S.ppA = null; render(); }; });
+    v.querySelectorAll('[data-ppnew]').forEach(function (b) { b.onclick = function () { S.ppNew = b.dataset.ppnew; v.querySelectorAll('[data-ppnew]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); }; });
+    if ($('ppB')) $('ppB').onchange = function () { S.ppB = +this.value; render(); };
+    if ($('ppA')) $('ppA').onchange = function () { S.ppA = +this.value; render(); };
+    $('ppPick').onclick = function () { $('ppFile').value = ''; $('ppFile').click(); };
+    $('ppFile').onchange = function () { var f = this.files[0]; if (f) ppSave(f); };
+    var imgs = v.querySelectorAll('img[data-pp]'), paths = [];
+    imgs.forEach(function (i) { if (paths.indexOf(i.dataset.pp) < 0) paths.push(i.dataset.pp); });
+    if (paths.length) ppUrls(paths).then(function (m) { imgs.forEach(function (i) { var c = m[i.dataset.pp]; if (c) i.src = c.u; }); });
+    v.querySelectorAll('[data-ppopen]').forEach(function (b) { b.onclick = async function () {
+      var list = all.filter(function (x) { return ppPose(x.photo_path) === ppPose(b.dataset.ppopen); }), m = await ppUrls(list.map(function (x) { return x.photo_path; }));
+      var items = list.map(function (x) { return { url: (m[x.photo_path] || {}).u, cap: fmtDay(x.date, { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + ppPose(x.photo_path) }; }).filter(function (x) { return x.url; });
+      var idx = list.map(function (x) { return x.photo_path; }).indexOf(b.dataset.ppopen); if (items.length) openViewer(items, Math.max(0, idx));
+    }; });
+    v.querySelectorAll('[data-ppdel]').forEach(function (b) { b.onclick = async function () {
+      if (!confirmBox('Delete this progress photo? This can\'t be undone.')) return;
+      var row = S.body.filter(function (x) { return x.id === b.dataset.ppdel; })[0];
+      var r = await sb.from('body_logs').delete().eq('id', b.dataset.ppdel); if (r.error) { toast('Could not delete: ' + r.error.message); return; }
+      if (row && row.photo_path) await sb.storage.from('progress-photos').remove([row.photo_path]);
+      S.body = S.body.filter(function (x) { return x.id !== b.dataset.ppdel; }); S.ppB = S.ppA = null; toast('Deleted'); render();
+    }; });
+    if ($('ppShare')) $('ppShare').onclick = ppShareImage;
+  }
+  async function ppSave(file) {
+    var pose = S.ppNew || S.ppPose || 'front', date = ($('ppDate') && $('ppDate').value) || today(), btn = $('ppPick');
+    if (date > today()) date = today();
+    btn.disabled = true; btn.querySelector('b').textContent = 'Saving your photo…';
+    try {
+      var blob = await compress(file), path = S.target.id + '/progress/' + pose + '/' + date + '-' + Date.now() + '.jpg';
+      var up = await sb.storage.from('progress-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+      var r = await sb.from('body_logs').insert({ user_id: S.target.id, date: date, photo_path: path, notes: 'Progress photo · ' + pose }).select().single();
+      if (r.error) { await sb.storage.from('progress-photos').remove([path]); throw r.error; }
+      S.body.push(r.data); S.body.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      S.ppPose = pose; S.ppB = S.ppA = null;
+      var n = ppAll().filter(function (b) { return ppPose(b.photo_path) === pose; }).length;
+      ev('tracker_progress_photo', { pose: pose, n: n });
+      toast(n > 1 ? 'Saved. Your before & after is updated' : 'Saved. This is your before photo'); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { btn.disabled = false; btn.querySelector('b').textContent = 'Take or choose a photo'; toast('Photo could not be saved: ' + (e.message || e)); }
+  }
+  // One shareable picture: before | after side by side, with the dates, in the brand colours.
+  async function ppShareImage() {
+    var bS = $('view').querySelectorAll('.pp-pair img'); if (bS.length < 2) return;
+    var btn = $('ppShare'); btn.disabled = true;
+    try {
+      var load = function (src) { return fetch(src).then(function (r) { return r.blob(); }).then(function (bl) { return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = bad; i.src = URL.createObjectURL(bl); }); }); };
+      var im = await Promise.all([load(bS[0].src), load(bS[1].src)]);
+      var W = 1080, H = 1350, pad = 40, top = 150, bot = 130, cw = (W - pad * 3) / 2, ch = H - top - bot;
+      var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d');
+      var gold = BR.key === 'tpr' ? getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#C9A84C' : '#C9A84C';
+      x.fillStyle = getComputedStyle(document.body).backgroundColor || '#0a0a0a'; x.fillRect(0, 0, W, H);
+      x.fillStyle = gold; x.font = '600 30px Inter, system-ui, sans-serif'; x.textAlign = 'center';
+      x.fillText(BR.key === 'tpr' ? 'THE PILATES ROOM' : 'MR & MRS LIFESTYLE', W / 2, 62);
+      x.fillStyle = '#f2ede3'; x.font = '400 56px "DM Serif Display", Georgia, serif'; x.fillText('Before & After', W / 2, 124);
+      var caps = $('view').querySelectorAll('.pp-pair figcaption span');
+      [0, 1].forEach(function (k) {
+        var img = im[k], dx = pad + k * (cw + pad), s = Math.max(cw / img.width, ch / img.height), sw = cw / s, sh = ch / s;
+        x.save(); x.beginPath(); if (x.roundRect) x.roundRect(dx, top, cw, ch, 22); else x.rect(dx, top, cw, ch); x.clip();
+        x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, dx, top, cw, ch); x.restore();
+        x.fillStyle = gold; x.font = '700 30px Inter, system-ui, sans-serif'; x.fillText(k ? 'AFTER' : 'BEFORE', dx + cw / 2, top + ch + 52);
+        x.fillStyle = 'rgba(242,237,227,.75)'; x.font = '400 26px Inter, system-ui, sans-serif'; x.fillText(caps[k] ? caps[k].textContent : '', dx + cw / 2, top + ch + 92);
+      });
+      var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.9); });
+      var f = new File([blob], 'before-and-after.jpg', { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Before & after' }); } catch (e) {} }
+      else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'before-and-after.jpg'; document.body.appendChild(a); a.click(); a.remove(); toast('Image saved'); }
+      ev('tracker_progress_share', {});
+    } catch (e) { toast('Could not make the image. Try again in a moment.'); }
+    btn.disabled = false;
+  }
+
   function renderProgress() {
     var v = $('view'), W = S.workouts;
     var month = today().slice(0, 7), vol = 0; W.forEach(function (w) { vol += workoutVolume(w); });
-    var h = '<h1 class="tk-h1">Strength <em>progress</em></h1>';
+    var h = progressPhotosHtml() + '<h2 class="tk-h2">Strength <em>progress</em></h2>';
     h += '<div class="tk-grid2" style="margin-top:14px"><div class="tk-stat"><b>' + W.length + '</b><span>Workouts</span></div><div class="tk-stat"><b>' + W.filter(function (w) { return w.date.slice(0, 7) === month; }).length + '</b><span>This month</span></div><div class="tk-stat"><b>' + weekStreak() + '</b><span>Week streak</span></div><div class="tk-stat"><b>' + (vol >= 1e6 ? r1(vol / 1e6) + 'M' : vol >= 1e4 ? Math.round(vol / 1e3) + 'k' : nf(vol)) + '</b><span>Kg lifted</span></div></div>';
     var wk = weekKey(today()), kW = 0, kM = 0, anyK = false;
     W.forEach(function (w) { var k = kcalOf(w); if (k == null) return; anyK = true; if (weekKey(w.date) === wk) kW += k; if (w.date.slice(0, 7) === month) kM += k; });
     h += anyK ? '<div class="tk-grid2" style="margin-top:12px"><div class="tk-stat"><b>' + nf(kW) + '</b><span>🔥 Kcal burnt this week</span></div><div class="tk-stat"><b>' + nf(kM) + '</b><span>🔥 Kcal burnt this month</span></div></div>' : (W.length ? '<p class="tk-small" style="margin-top:10px">🔥 Log your body weight in the Body tab to see calories burnt in your workouts.</p>' : '');
     var freq = {}; W.forEach(function (w) { (w.exercises || []).forEach(function (e) { var t = e.type || typeOf(e.name); if (t === 'w' || t === 'b') freq[e.name] = (freq[e.name] || 0) + 1; }); });
     var names = Object.keys(freq).sort(function (a, b) { return freq[b] - freq[a]; });
-    if (!names.length) { h += '<div class="tk-empty">Log a few workouts and your strength charts and personal records will appear here.</div>'; v.innerHTML = h; return; }
+    if (!names.length) { h += '<div class="tk-empty">Log a few workouts and your strength charts and personal records will appear here.</div>'; v.innerHTML = h; wireProgressPhotos(); return; }
     if (!S.progEx || names.indexOf(S.progEx) < 0) S.progEx = names[0];
     h += '<div class="tk-card"><div class="tk-field" style="margin-top:0"><label for="pEx">Exercise</label><select class="tk-select" id="pEx">' + names.map(function (n) { return '<option' + (n === S.progEx ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></div>';
     var pts = [];
@@ -3103,7 +3227,7 @@
       h += '<div class="li"><div class="grow"><b>' + esc(n) + '</b><span class="tk-small">' + (bb.set ? esc(setLabel(bb.set, tt)) + (tt === 'w' ? ' · est. 1RM ' + r1(bb.e1) + 'kg' : '') : bb.r + ' reps') + (bb.date ? ' · ' + fmtDay(bb.date, { day: 'numeric', month: 'short' }) : '') + '</span></div></div>';
     });
     h += '</div>';
-    v.innerHTML = h;
+    v.innerHTML = h; wireProgressPhotos();
     $('pEx').onchange = function () { S.progEx = this.value; render(); };
     if (pts.length && window.Chart) {
       var labels = dateLabels(pts.map(function (p) { return p.d; }));
