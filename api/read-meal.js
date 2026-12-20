@@ -79,6 +79,19 @@ Write down what they said, in the language they spoke, and pick out the workout 
 Elliptical or cross trainer is "cross trainer", stair master or stepper is "stairs", spin or cycling machine is "bike", running outside is "outdoor run".
 Numbers only, no units. If they don't describe a cardio session, return {"heard": what they said, "is_cardio": false}.`;
 
+// One voice note (or typed note) from the home page: food, cardio, or both.
+const VOICE_ANY_PROMPT = `This is a voice message (or a typed note) from a fitness client in Dubai. They are telling their tracker app what they ate or drank, and/or a cardio session they did. They may speak English, Arabic or a mix of both, with any accent.
+First write down what they said, in the language they spoke. Then pick out:
+1) every food or drink they mention, with calories and macros. Amounts: use exactly the amount they say and convert it to grams (or ml for drinks). If they give no amount, use a typical UAE portion and say so in "note". Unless they say raw, dry or uncooked, weights are the food as eaten (cooked). Only count oil, butter or sauce if they mention it. Use standard nutrition values (USDA style). For eggs use about 72 kcal per whole egg and 17 kcal per egg white. For a whey protein shake use 120 kcal per scoop plus any milk they mention.
+2) a cardio session if they describe one: machine, minutes, km, and calories ONLY if they say a number (never estimate it).
+Reply with ONLY this JSON object:
+{"heard": what they said, word for word,
+ "foods": [{"name": short English name including how it was cooked, "grams": number, "kcal": number, "protein": grams, "carbs": grams, "fat": grams}],
+ "cardio": null, or {"machine": one of "treadmill", "incline walk", "bike", "cross trainer", "rower", "stairs", "assault bike", "ski erg", "outdoor run", "walk", "other", "minutes": number or null, "km": number or null, "kcal": number or null, "avg_hr": number or null},
+ "note": one short sentence about anything you had to guess, or ""}
+Elliptical is "cross trainer", stair master is "stairs", spin or cycling is "bike", running outside is "outdoor run". Convert hours to minutes and miles to km.
+Numbers only, no units. Leave "foods" empty if they don't mention food, and "cardio" null if they don't describe cardio.`;
+
 // One call to Gemini with "thinking" switched off (reading numbers off a sheet doesn't need it) and a time limit.
 // img is the base64 photo or voice note (mime says which); with no img, only the prompt is sent (typed words).
 async function gemini(model, key, img, ms, prompt, mime) {
@@ -138,7 +151,7 @@ module.exports = async (req, res) => {
 
   // 2) The photo, or the voice note (a short WAV) or typed words
   const body = await readBody(req);
-  const voice = body.kind === 'voice_food' || body.kind === 'voice_cardio';
+  const voice = body.kind === 'voice_food' || body.kind === 'voice_cardio' || body.kind === 'voice_any';
   let img, mime = 'image/jpeg', typed = '';
   if (voice) {
     typed = String(body.text || '').trim().slice(0, 600);
@@ -158,7 +171,7 @@ module.exports = async (req, res) => {
   try {
     const first = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     const tried = [first];
-    let prompt = body.kind === 'cardio' ? CARDIO_PROMPT : body.kind === 'voice_cardio' ? VOICE_CARDIO_PROMPT : body.kind === 'voice_food' ? VOICE_FOOD_PROMPT : PROMPT;
+    let prompt = body.kind === 'cardio' ? CARDIO_PROMPT : body.kind === 'voice_cardio' ? VOICE_CARDIO_PROMPT : body.kind === 'voice_food' ? VOICE_FOOD_PROMPT : body.kind === 'voice_any' ? VOICE_ANY_PROMPT : PROMPT;
     if (typed) prompt += '\n\nThe client typed this instead of recording it: "' + typed.replace(/"/g, "'") + '"';
     let { status, ok, j } = await gemini(first, key, img, Math.min(20000, left()), prompt, mime); used = first;
     // Busy or slow for a moment: try the same model once more before switching
@@ -194,6 +207,25 @@ module.exports = async (req, res) => {
   try { data = JSON.parse((text.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) { data = {}; }
   const n = (v, max) => { v = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v; return typeof v === 'number' && isFinite(v) && v >= 0 && v <= max ? v : null; };
   const heard = voice ? (typed || String(data.heard || '')).replace(/\s+/g, ' ').trim().slice(0, 400) : undefined;
+  const cleanCardio = (d) => {
+    const c = { is_cardio: true, machine: String(d.machine || '').slice(0, 20), minutes: n(d.minutes, 300), km: n(d.km, 100), kcal: n(d.kcal, 3000), avg_hr: n(d.avg_hr, 230) };
+    if (c.minutes != null) c.minutes = Math.round(c.minutes * 10) / 10;
+    if (c.km != null) c.km = Math.round(c.km * 100) / 100;
+    if (c.kcal != null) c.kcal = Math.round(c.kcal);
+    c.avg_hr = c.avg_hr ? Math.round(c.avg_hr) : null;
+    return c.minutes == null && c.kcal == null && c.km == null ? null : c;
+  };
+  const cleanItems = (arr) => (Array.isArray(arr) ? arr : []).slice(0, 12).map(it => {
+    const o = { name: String(it && it.name || '').slice(0, 60).trim(), grams: n(it && it.grams, 3000), kcal: n(it && it.kcal, 4000), protein: n(it && it.protein, 300), carbs: n(it && it.carbs, 600), fat: n(it && it.fat, 300) };
+    if (o.grams != null) o.grams = Math.round(o.grams);
+    if (o.kcal != null) o.kcal = Math.round(o.kcal);
+    ['protein', 'carbs', 'fat'].forEach(k => { if (o[k] != null) o[k] = Math.round(o[k] * 10) / 10; });
+    return o;
+  }).filter(o => o.name && o.kcal != null);
+  if (body.kind === 'voice_any') {
+    const items = cleanItems(data.foods), cardio = data.cardio && typeof data.cardio === 'object' ? cleanCardio(data.cardio) : null;
+    return send(res, 200, { heard, items, cardio, note: String(data.note || '').slice(0, 200), model: used, secs: Math.round((Date.now() - started) / 1000) });
+  }
   if (body.kind === 'cardio' || body.kind === 'voice_cardio') {
     const c = { is_cardio: !!data.is_cardio, machine: String(data.machine || '').slice(0, 20), minutes: n(data.minutes, 300), km: n(data.km, 100), kcal: n(data.kcal, 3000), avg_hr: n(data.avg_hr, 230), model: used, heard };
     if (c.minutes != null) c.minutes = Math.round(c.minutes * 10) / 10;

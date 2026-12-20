@@ -405,6 +405,7 @@
       '<h1>' + (other ? esc(S.target.name || 'Client') + '\'s<br><em>training</em>' : hello + ',<br><em>' + esc(name || 'there') + '</em>') + '</h1>' +
       '<p class="nx-quote">Stay consistent. Progress takes discipline, not perfection.</p></div></section>';
     if (BR.journey) h += '<div id="tdJourney"></div>';
+    if (!other) h += '<div class="nx-voice" id="nxVoice"><button type="button" class="nx-voice-go" id="nxVoiceGo"><span class="nx-mic">' + ICON.mic + '</span><span><b>Tell us what you ate or your cardio</b><small>e.g. "200 g chicken and rice" or "30 minutes on the treadmill"</small></span></button><div id="nxVr" hidden></div><div id="nxVoiceOut">' + (S.vq || '') + '</div></div>';
     h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>';
     // calories in vs out
     var bal = b.total != null ? b.total - eat : null, frac = b.total ? Math.max(0, Math.min(1, eat / b.total)) : 0;
@@ -427,6 +428,56 @@
       '<div class="nx-pct"><svg viewBox="0 0 60 60" role="img" aria-label="' + g.pct + ' percent of this week\'s goal"><circle cx="30" cy="30" r="25" fill="none" stroke="#262626" stroke-width="6"/>' + (g.pct ? '<circle cx="30" cy="30" r="25" fill="none" stroke="var(--gold)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + Math.max(1, Math.round(g.pct / 100 * C)) + ' ' + C + '" transform="rotate(-90 30 30)"/>' : '') + '</svg><b>' + g.pct + '%</b></div></div>';
     return h;
   }
+
+  // One voice note on the home page: food, cardio or both are recognised and added straight away (with Undo).
+  var NX_MACHINE = { treadmill: 'Treadmill Run', 'incline walk': 'Incline Treadmill Walk', bike: 'Stationary Bike', 'cross trainer': 'Elliptical', rower: 'Rowing Machine', stairs: 'Stairmaster', 'assault bike': 'Assault Bike', 'ski erg': 'Ski Erg', 'outdoor run': 'Outdoor Run', walk: 'Walk' };
+  var NXV = { rec: null, undo: null };
+  function wireNxVoice() {
+    $('nxVoiceGo').onclick = function () {
+      S.vq = ''; $('nxVoiceOut').innerHTML = ''; $('nxVoiceGo').hidden = true; $('nxVr').hidden = false;
+      NXV.rec = voiceBox($('nxVr'), { hint: 'Say what you ate (with amounts) or your cardio', example: 'e.g. 2 eggs and 1 slice of toast, then 25 minutes on the bike', onSend: nxVoiceSend });
+      var go = $('nxVr').querySelector('.vr-mic'); if (go) go.click();
+    };
+  }
+  async function nxVoiceSend(payload) {
+    var out = $('nxVoiceOut'); if (!out) return;
+    out.innerHTML = '<div class="ai-status" role="status"><span class="ai-spin" aria-hidden="true"></span> ' + (payload.audio ? 'Listening to your message…' : 'Working it out…') + ' this usually takes 5 to 15 seconds.</div>';
+    var j;
+    try { j = await voiceRead('voice_any', payload, function () { var o = $('nxVoiceOut'); if (o) o.innerHTML = '<div class="ai-status" role="status"><span class="ai-spin" aria-hidden="true"></span> Still working on it… one moment.</div>'; }); }
+    catch (e) { out = $('nxVoiceOut'); if (out) out.innerHTML = '<div class="ai-status" role="status">' + (e.status === 413 ? 'That message was too long. Please keep it under a minute.' : 'The reader is busy right now. Please try again in a moment.') + '</div>'; return; }
+    var items = j.items || [], c = j.cardio, added = [], undo = { food: [], workout: null }, d = today();
+    if (!items.length && !c) { out = $('nxVoiceOut'); if (out) out.innerHTML = heardLine(j.heard) + '<div class="ai-status" role="status">We couldn\'t hear any food or cardio in that. Try again, e.g. "150 grams salmon and rice" or "20 minutes on the bike".</div>'; return; }
+    if (items.length) {
+      var rows = items.map(function (it) { return { user_id: S.target.id, date: d, meal: mealNow(), source: 'ai', name: it.name.slice(0, 80), amount: (it.grams ? it.grams + ' g' : 'portion') + ' (voice)', kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat }; });
+      var r = await sb.from('food_logs').insert(rows).select();
+      if (r.error) toast('Could not save your food: ' + r.error.message);
+      else { S.food = (S.food || []).concat(r.data || []); undo.food = (r.data || []).map(function (x) { return x.id; }); items.forEach(function (it) { added.push(esc(it.name) + ' · ' + nf(it.kcal) + ' kcal'); }); ev('tracker_home_voice_food', { n: rows.length }); }
+    }
+    if (c) {
+      var machine = NX_MACHINE[c.machine] || 'Treadmill Run', label = (QC_MACHINES.filter(function (q) { return q[0] === machine; })[0] || [0, machine])[1];
+      var set = { w: c.km > 0 ? c.km : null, r: c.minutes > 0 ? c.minutes : null }; if (c.kcal > 0) set.k = Math.round(c.kcal);
+      var info = EXMAP[machine] || {}, row = { user_id: S.target.id, date: d, title: 'Cardio · ' + label, program_id: null, exercises: [{ name: machine, cat: info.cat || 'Cardio', type: 'c', sets: [set] }], duration_min: c.minutes > 0 ? Math.max(1, Math.round(c.minutes)) : null, notes: null };
+      var est = kcalEstimate(row); if (est != null) { row.kcal = est; row.kcal_source = 'est'; }
+      var w = await sb.from('workouts').insert(row).select().single();
+      if (w.error) toast('Could not save your cardio: ' + w.error.message);
+      else {
+        S.workouts.unshift(w.data); S.workouts.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); undo.workout = w.data.id;
+        added.push(esc(label) + [set.r ? set.r + ' min' : '', set.w ? set.w + ' km' : '', set.k ? set.k + ' kcal' : ''].filter(Boolean).map(function (x) { return ' · ' + x; }).join(''));
+        notifyCoach('finished', row.title, [set.r ? set.r + ' min' : '', set.w ? set.w + ' km' : '', set.k ? set.k + ' kcal' : ''].filter(Boolean).join(' · ')); ev('tracker_home_voice_cardio');
+      }
+    }
+    if (!added.length) return;
+    NXV.undo = undo;
+    S.vq = heardLine(j.heard) + '<div class="nx-voice-done"><b>✓ Added to today</b><ul>' + added.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' + (j.note ? '<p class="tk-small">' + esc(j.note) + '</p>' : '') + '<button type="button" class="tk-link" id="nxUndo">Undo</button></div>';
+    toast('Added. Great work!', true); render();
+  }
+  async function nxUndo() {
+    var u = NXV.undo; if (!u) return; NXV.undo = null;
+    if (u.food.length) { await sb.from('food_logs').delete().in('id', u.food); S.food = (S.food || []).filter(function (x) { return u.food.indexOf(x.id) < 0; }); }
+    if (u.workout) { await sb.from('workouts').delete().eq('id', u.workout); S.workouts = S.workouts.filter(function (x) { return x.id !== u.workout; }); }
+    S.vq = ''; toast('Removed'); render();
+  }
+
   function renderMore() {
     var v = $('view');
     function item(id, icon, label, sub) { return '<button type="button" class="menu-item" data-mo="' + id + '">' + icon + '<span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span aria-hidden="true" class="menu-arrow">›</span></button>'; }
@@ -485,6 +536,8 @@
     if ($('discardW')) $('discardW').onclick = function () { if (!confirmBox('Discard this unfinished workout?')) return; stopRest(); S.draft = null; saveDraft(); toast('Workout discarded'); render(); };
     if ($('goBody')) $('goBody').onclick = function () { S.tab = 'body'; render(); };
     if ($('addProgress')) $('addProgress').onclick = function () { go('body'); setTimeout(function () { var el = $('bDate'); if (el) el.closest('.tk-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); };
+    if ($('nxVoiceGo')) wireNxVoice();
+    if ($('nxUndo')) $('nxUndo').onclick = nxUndo;
     if ($('calMore')) $('calMore').onclick = function () { go('food'); };
     v.querySelectorAll('[data-nxgo]').forEach(function (b) { b.onclick = function () { go(b.dataset.nxgo); }; });
     if ($('goFood')) $('goFood').onclick = function () { go('food'); }; if ($('addFoodT')) $('addFoodT').onclick = function () { openAddFood(); }; if ($('snapFoodT')) $('snapFoodT').onclick = function () { openAddFood(null, null, 'photo'); };
