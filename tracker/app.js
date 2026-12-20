@@ -417,7 +417,12 @@
       '<div class="nx-gauge-mid">' + NXI.flame + '<b>' + (bal == null ? '–' : nf(Math.abs(bal))) + ' <small>kcal</small></b><span>' + (bal == null ? 'Add your weight in Body' : bal >= 0 ? 'Deficit' : 'Surplus') + '</span></div></div>' +
       '<button type="button" class="nx-side" id="balEat">' + NXI.fork + '<b>' + nf(eat) + ' <small>kcal</small></b><span>Eaten</span></button></div></div>';
     // macros
-    function mac(icon, label, v, g) { var p = g ? Math.min(100, Math.round(v / g * 100)) : 0; return '<div class="nx-mac-i"><div class="nx-mac-top">' + icon + '<div><b>' + label + '</b><span>' + Math.round(v) + ' g' + (g ? ' / ' + Math.round(g) + ' g' : '') + '</span></div></div><div class="nx-bar"><i style="width:' + p + '%"></i></div></div>'; }
+    function mac(icon, label, v, g) {
+      var p = g ? Math.min(100, Math.round(v / g * 100)) : 0, over = g && v > g * 1.05 ? Math.round(v - g) : 0;
+      return '<div class="nx-mac-i' + (over ? ' over' : '') + '"><div class="nx-mac-top">' + icon + '<div><b>' + label + '</b><span>' + Math.round(v) + ' g' + (g ? ' / ' + Math.round(g) + ' g' : '') + '</span></div></div>' +
+        '<div class="nx-bar" role="img" aria-label="' + label + ' ' + Math.round(v) + ' of ' + (g ? Math.round(g) : '?') + ' grams' + (over ? ', ' + over + ' grams over target' : '') + '"><i style="width:' + (over ? Math.round(g / v * 100) : p) + '%"></i>' + (over ? '<i class="ov" style="width:' + (100 - Math.round(g / v * 100)) + '%"></i>' : '') + '</div>' +
+        (over ? '<em class="nx-over">+' + over + ' g over target</em>' : '') + '</div>';
+    }
     h += '<div class="nx-card nx-mac"><div class="nx-head"><b>Macronutrients</b><span>' + nf(eat) + (goal ? ' / ' + nf(goal.kcal) : '') + ' kcal</span></div><div class="nx-mac-row">' +
       mac(NXI.arm, 'Protein', t.p, goal && goal.protein) + mac(NXI.wheat, 'Carbs', t.c, goal && goal.carbs) + mac(NXI.drop, 'Fats', t.f, goal && goal.fat) + '</div></div>';
     // plan / nutrition / progress tiles
@@ -481,6 +486,43 @@
     S.vq = ''; toast('Removed'); render();
   }
 
+
+  // Today: only the next session of the programme, or recovery on a rest day.
+  function nxNextDay(prog) {
+    var n = prog.days.length, last = S.workouts.filter(function (w) { return w.program_id === prog.id && !isCardioW(w); })[0];
+    if (!last) return 0;
+    var i = prog.days.map(function (d) { return d.name; }).indexOf(last.title);
+    return i < 0 ? 0 : (i + 1) % n;
+  }
+  function nxTrainCard(prog) {
+    var d = today(), g = weekGoal();
+    var doneToday = S.workouts.filter(function (w) { return w.date === d && !isCardioW(w); })[0];
+    var weekDone = g.lifts >= g.tW;
+    var hasProg = prog && (prog.days || []).length;
+    var start = '';
+    if (hasProg) {
+      var i = nxNextDay(prog), day = prog.days[i], ex = day.exercises || [];
+      start = '<div class="nx-today-w"><span class="nx-kicker">' + (doneToday || weekDone ? 'Next session' : 'Today\'s workout') + ' · ' + esc(prog.name) + '</span><h3>' + esc(day.name || 'Day ' + (i + 1)) + '</h3><p>' + ex.length + (ex.length === 1 ? ' exercise' : ' exercises') + (ex.length ? ' · ' + esc(ex.slice(0, 3).map(function (e) { return e.name; }).join(', ')) + (ex.length > 3 ? '…' : '') : '') + '</p>' +
+        '<div class="nx-btns"><button type="button" class="tk-btn" data-startday="' + i + '">' + ICON.play + 'Start ' + esc(day.name || 'workout') + '</button><button type="button" class="tk-btn ghost" id="nxFullPlan">Full programme</button></div></div>';
+    } else {
+      start = '<div class="nx-today-w"><span class="nx-kicker">Today\'s workout</span><h3>Train on your own</h3><p>' + esc(BR.noProgCopy || 'Your coach will add your programme here. You can start a workout yourself any time.') + '</p><div class="nx-btns"><button type="button" class="tk-btn" id="startEmpty">' + ICON.play + 'Start a workout</button></div></div>';
+    }
+    if (!doneToday && !weekDone) return '<div class="nx-card nx-train">' + start + '</div>';
+    // rest / recovery day
+    var t = fTot(d), plan = nutPlan(), pLeft = !plan.missing && plan.protein ? Math.max(0, Math.round(plan.protein - t.p)) : null;
+    var tips = [
+      ['walk', 'Easy walk, 20 to 30 minutes', 'Keeps you moving and helps your legs recover.'],
+      ['stretch', 'Stretch or mobility, 10 minutes', 'Hips, back and shoulders. Slow and gentle.'],
+      ['protein', pLeft ? pLeft + ' g protein still to eat today' : 'Hit your protein today', 'Protein is what repairs the muscle you trained.'],
+      ['sleep', 'Sleep 7 to 9 hours', 'This is when your body actually rebuilds.'],
+      ['water', 'Drink 2.5 to 3 litres of water', 'More if you sweat a lot in the Dubai heat.']
+    ];
+    return '<div class="nx-card nx-train nx-rest"><span class="nx-kicker">' + (doneToday ? 'Workout done today ✓' : 'This week\'s training is done ✓') + '</span><h3>Recovery day</h3><p>' + (doneToday ? 'Great work on ' + esc(doneToday.title || 'your workout') + '. ' : 'You\'ve done all ' + g.tW + ' workouts this week. ') + 'Now let your body recover:</p>' +
+      '<ul class="nx-recover">' + tips.map(function (x) { return '<li><b>' + x[1] + '</b><span>' + x[2] + '</span></li>'; }).join('') + '</ul>' +
+      '<div class="nx-btns"><button type="button" class="tk-btn ghost" id="nxWalk">' + NXI.run + 'Log a walk</button><button type="button" class="tk-link" id="nxAnyway">I want to train anyway</button></div>' +
+      '<div class="nx-start-hidden">' + start + '</div></div>';
+  }
+
   function renderMore() {
     var v = $('view');
     function item(id, icon, label, sub) { return '<button type="button" class="menu-item" data-mo="' + id + '">' + icon + '<span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span aria-hidden="true" class="menu-arrow">›</span></button>'; }
@@ -511,7 +553,8 @@
     h += balanceCard();
     h += todayFoodCard();
     }
-    if (prog && (prog.days || []).length) {
+    if (NX && !TPR && !viewingOther()) h += nxTrainCard(prog);
+    else if (prog && (prog.days || []).length) {
       h += '<div class="tk-card gold"><span class="tk-tag">Your programme</span><h2 class="tk-h2" style="margin:4px 0 6px">' + esc(prog.name) + '</h2>' + (prog.notes ? '<p class="tk-muted">' + esc(prog.notes) + '</p>' : '');
       prog.days.forEach(function (d, i) {
         h += '<div class="li"><div class="grow"><b>' + esc(d.name || 'Day ' + (i + 1)) + '</b><span class="tk-small">' + (d.exercises || []).length + ' exercises · ' + esc((d.exercises || []).slice(0, 3).map(function (e) { return e.name; }).join(', ')) + ((d.exercises || []).length > 3 ? '…' : '') + '</span></div><button type="button" class="tk-btn sm" data-startday="' + i + '">' + ICON.play + 'Start</button></div>';
@@ -520,7 +563,7 @@
     } else if (!viewingOther()) {
       h += '<div class="tk-card"><b>No programme yet</b><p class="tk-muted" style="margin-top:4px">' + (BR.noProgCopy || 'Training on your own? Start a workout below and add any of 200+ exercises. Training with Tarek or Chloe? Your coach will add your programme here.') + '</p></div>';
     }
-    h += '<div class="tk-row" style="margin-top:14px"><button type="button" class="tk-btn ' + (prog && !viewingOther() ? 'ghost ' : '') + 'block" id="startEmpty">' + (isCoach() ? 'Start an empty workout' : 'Start a workout') + '</button></div>';
+    if (!(NX && !TPR && !viewingOther())) h += '<div class="tk-row" style="margin-top:14px"><button type="button" class="tk-btn ' + (prog && !viewingOther() ? 'ghost ' : '') + 'block" id="startEmpty">' + (isCoach() ? 'Start an empty workout' : 'Start a workout') + '</button></div>';
     // Apple Watch / Whoop connect card hidden for now (too complicated for clients); synced data still counts in Burned
     if (!NX) h += '<div class="tk-grid3 td-stats" style="margin-top:14px"><div class="tk-stat"><b>' + thisWeekCount() + '</b><span>This week</span></div><div class="tk-stat"><b>' + weekStreak() + '</b><span>Week streak</span></div><div class="tk-stat"><b>' + S.workouts.length + '</b><span>Workouts</span></div></div>';
     if (!NX) h += '<div class="td-tiles">' + (lastW ? '<button type="button" class="td-tile" id="lastW" aria-label="See the details of ' + esc(lastW.title || 'Workout') + ', ' + fmtDay(lastW.date) + '"><span class="td-tl">Last workout</span><span class="td-tv">' + esc(lastW.title || 'Workout') + '</span><span class="td-ts">' + fmtDay(lastW.date, { weekday: 'short', day: 'numeric', month: 'short' }) + (lastW.duration_min ? ' · ' + lastW.duration_min + ' min' : '') + (kcalOf(lastW) ? ' · ' + kcalLabel(lastW) : '') + '</span><span class="td-go">View ›</span></button>' : '<div class="td-tile"><span class="td-tl">Last workout</span><span class="td-tv">None yet</span><span class="td-ts">Your first one starts above</span></div>') +
@@ -528,6 +571,9 @@
     v.innerHTML = h;
     if ($('lastW')) $('lastW').onclick = function () { workoutModal(lastW); };
     v.querySelectorAll('[data-startday]').forEach(function (b) { b.onclick = function () { if (S.draft && !confirmBox('You have a workout in progress (' + (S.draft.title || 'Workout') + '). Discard it and start ' + (prog.days[+b.dataset.startday].name || 'this day') + '?')) return; startDraft(prog, +b.dataset.startday); }; });
+    if ($('nxFullPlan')) $('nxFullPlan').onclick = function () { go('plan'); };
+    if ($('nxWalk')) $('nxWalk').onclick = openQuickCardio;
+    if ($('nxAnyway')) $('nxAnyway').onclick = function () { $('nxAnyway').closest('.nx-train').classList.add('show-start'); };
     if ($('startEmpty')) $('startEmpty').onclick = function () { if (S.draft && !confirmBox('You have a workout in progress. Discard it and start an empty one?')) return; startDraft(null); };
     if ($('logCardio')) $('logCardio').onclick = openQuickCardio;
     if ($('trainMuscle')) $('trainMuscle').onclick = function () { openMuscleMap(); };
