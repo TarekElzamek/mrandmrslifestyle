@@ -2603,9 +2603,19 @@
   }
   function openAddFood(meal, date, startTab) {
     meal = meal || mealNow(); date = date || today();
-    var m = modal('Add food', '<div class="fm"><div class="tk-field fd-dayf" style="margin-top:0"><span class="tk-label" id="fDayL">Day</span><div class="chips" role="group" aria-labelledby="fDayL" id="fDays"></div></div><div class="fd-tabs" role="tablist" style="margin-top:16px"><button type="button" role="tab" data-ftab="search" aria-pressed="true">' + ICON.search + 'Search</button><button type="button" role="tab" data-ftab="photo" aria-pressed="false">' + ICON.camera + 'Photo</button><button type="button" role="tab" data-ftab="voice" aria-pressed="false">' + ICON.mic + 'Voice</button><button type="button" role="tab" data-ftab="custom" aria-pressed="false">' + ICON.pen + 'My own</button></div>' +
-      '<div class="tk-field" style="margin-top:6px"><label for="fMeal">Meal</label><select class="tk-select" id="fMeal">' + MEALS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === meal ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div><div id="fPane"></div></div>');
-    function meal_() { return $('fMeal').value; }
+    // Same layout as Log cardio: photo card, voice card, then chips (meal, day) and a search for typing it in.
+    var body = '<p class="tk-muted" style="margin-bottom:12px">Finished eating? Take a photo of your meal and we\'ll work out the calories for you.</p>' +
+      '<button type="button" class="qc-photo" id="fPick">' + ICON.camera + '<span><b>Add photo of your meal</b><small>Take a photo or choose one from your phone</small></span></button><input type="file" id="fGal" accept="image/*" class="sr">' +
+      '<button type="button" class="qc-photo qc-voice" id="fVoice">' + ICON.mic + '<span><b>Or tell us by voice</b><small>e.g. "200 grams chicken breast, 100 grams rice"</small></span></button><div id="fVr" hidden></div><div id="fHeard"></div>' +
+      '<div class="qc-prev" id="fPrev" hidden><img id="fImg" alt="Your meal"><button type="button" class="tk-link" id="fChange">Change photo</button></div>' +
+      '<div id="fAi" class="ai-status" role="status" hidden></div><div id="fItems"></div>' +
+      '<div class="tk-field" style="margin-top:14px"><span class="tk-label" id="fMealL">Meal</span><div class="chips qc-chips" role="group" aria-labelledby="fMealL">' + MEALS.map(function (x) { return '<button type="button" data-fmeal="' + x[0] + '" aria-pressed="' + (x[0] === meal) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="tk-field fd-dayf"><span class="tk-label" id="fDayL">Day</span><div class="chips" role="group" aria-labelledby="fDayL" id="fDays"></div></div>' +
+      '<div id="fPane"></div>';
+    var vrec = null; // the voice recorder, stopped when the sheet closes
+    var m = modal('Log food', '<div class="fm">' + body + '</div>', function () { if (vrec) { vrec.stop(); vrec = null; } });
+    m.querySelectorAll('[data-fmeal]').forEach(function (b) { b.onclick = function () { meal = b.dataset.fmeal; m.querySelectorAll('[data-fmeal]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }; });
+    function meal_() { return meal; }
     function base(o) { return { user_id: S.target.id, date: date, meal: meal_(), source: 'db' }; }
     function done() { m.close(); if (date !== today()) { S.fDay = date; toast('Added to ' + dayName(date)); } render(); }
     // Which day this food is for: today, the last two days as quick choices, or any earlier date
@@ -2617,19 +2627,16 @@
       $('fDayIn').onchange = async function () { var x = this.value; if (!x || x > today()) return; await loadFoodBack(x); date = x; paintDays(); };
     }
     paintDays();
-    var vrec = null; // the voice recorder in the Voice tab, stopped when leaving it
-    function tab(t) { if (vrec) { vrec.stop(); vrec = null; } m.querySelectorAll('[data-ftab]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.ftab === t)); }); ({ search: paneSearch, photo: panePhoto, voice: paneVoice, custom: paneCustom })[t](); }
-    m.querySelectorAll('[data-ftab]').forEach(function (b) { b.onclick = function () { tab(b.dataset.ftab); }; });
-
     function paneSearch() {
       var rec = recentFoods();
-      $('fPane').innerHTML = '<div class="tk-field fd-q"><label for="fQ" class="sr">Search foods</label>' + ICON.search + '<input class="tk-input" id="fQ" type="search" placeholder="Search foods, e.g. shawarma" autocomplete="off"></div><div id="fRes" class="fd-res">' +
-        (rec.length ? '<p class="tk-label fd-rec">Recent</p>' + rec.map(function (x, i) { var am = String(x.amount || '').replace(/\s*\((photo estimate|photo|voice)\)/i, ''); return '<button type="button" class="pick-item" data-rec="' + i + '" aria-label="Add ' + esc(x.name) + '"><div class="pi-txt"><b>' + esc(x.name) + '</b><span>' + (am ? esc(am) + ' · ' : '') + nf(x.kcal) + ' kcal</span></div><span class="plus" aria-hidden="true">' + ICON.plus + '</span></button>'; }).join('') : '<p class="tk-small" style="margin-top:10px">Type a food to search. Foods marked per 100 g let you enter the exact weight.</p>') + '</div>';
+      $('fPane').innerHTML = '<label for="fQ" class="tk-label fd-slab">Or search for a food</label><div class="tk-field fd-q">' + ICON.search + '<input class="tk-input" id="fQ" type="search" placeholder="Search foods, e.g. shawarma" autocomplete="off"></div><div id="fRes" class="fd-res">' +
+        (rec.length ? '<p class="tk-label fd-rec">Recent</p>' + rec.map(function (x, i) { var am = String(x.amount || '').replace(/\s*\((photo estimate|photo|voice)\)/i, ''); return '<button type="button" class="pick-item" data-rec="' + i + '" aria-label="Add ' + esc(x.name) + '"><div class="pi-txt"><b>' + esc(x.name) + '</b><span>' + (am ? esc(am) + ' · ' : '') + nf(x.kcal) + ' kcal</span></div><span class="plus" aria-hidden="true">' + ICON.plus + '</span></button>'; }).join('') : '<p class="tk-small" style="margin-top:10px">Type a food to search. Foods marked per 100 g let you enter the exact weight.</p>') + '</div><button type="button" class="tk-link fd-own" id="fOwn">' + ICON.pen + 'Can\'t find it? Type in my own food</button>';
       rec.forEach(function (x, i) { var b = m.querySelector('[data-rec="' + i + '"]'); if (b) b.onclick = async function () { b.disabled = true; var o = base(); ['name', 'amount', 'kcal', 'protein', 'carbs', 'fat', 'source'].forEach(function (k) { o[k] = x[k]; }); o.meal = meal_(); if (await addFoodRows([o])) { toast('Added ' + x.name); done(); } }; });
-      var q = $('fQ'); q.focus();
+      $('fOwn').onclick = paneCustom;
+      var q = $('fQ');
       q.oninput = function () {
         var list = searchFoods(q.value);
-        $('fRes').innerHTML = list.length ? list.map(function (f, i) { return '<button type="button" class="pick-item" data-fi="' + i + '"><div style="min-width:0"><b>' + esc(f.name) + '</b><span>' + esc(f.portion) + ' · ' + nf(f.kcal) + ' kcal · ' + f.p + ' g protein</span></div><span class="plus" aria-hidden="true">' + ICON.plus + '</span></button>'; }).join('') : (q.value.trim() ? '<p class="tk-small" style="margin-top:10px">Nothing found. Try another word, or add it under ✏️ My own.</p>' : '');
+        $('fRes').innerHTML = list.length ? list.map(function (f, i) { return '<button type="button" class="pick-item" data-fi="' + i + '"><div style="min-width:0"><b>' + esc(f.name) + '</b><span>' + esc(f.portion) + ' · ' + nf(f.kcal) + ' kcal · ' + f.p + ' g protein</span></div><span class="plus" aria-hidden="true">' + ICON.plus + '</span></button>'; }).join('') : (q.value.trim() ? '<p class="tk-small" style="margin-top:10px">Nothing found. Try another word, or tap Type in my own food below.</p>' : '');
         $('fRes').querySelectorAll('[data-fi]').forEach(function (b) { b.onclick = function () { paneAmount(list[+b.dataset.fi]); }; });
       };
     }
@@ -2689,19 +2696,21 @@
         rows.forEach(function (o) { o.photo_path = path; });
       } catch (e) { toast('The photo couldn\'t be saved, but your food will be.'); }
     }
-    function panePhoto() {
-      keepPhoto = false; aiSrc = 'photo';
-      $('fPane').innerHTML = '<p class="tk-muted fd-intro">Take a clear photo from above with the whole plate in view. We\'ll list each food with an estimated portion for you to check before adding.</p><label class="qc-photo" for="fGal" id="fPick">' + ICON.camera + '<span><b>Add photo of your meal</b><small>Take a photo or choose one from your phone</small></span></label><input type="file" id="fGal" accept="image/*" class="sr"><div id="fPrev" class="b-prev" hidden></div><div id="fAi" class="ai-status" role="status" hidden></div><div id="fItems"></div>';
-      $('fGal').onchange = async function () {
-        var file = this.files[0]; if (!file) return; mealFile = file;
-        var u = URL.createObjectURL(file), pv = $('fPrev'); pv.innerHTML = '<img src="' + u + '" alt="Your meal">'; pv.hidden = false;
-        var st = $('fAi'); st.className = 'ai-status'; st.hidden = false; st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Looking at your meal… this usually takes 5 to 20 seconds.'; $('fItems').innerHTML = '';
+    // Photo: read the meal from the photo card at the top of the sheet.
+    function choosePhoto() { $('fGal').value = ''; $('fGal').click(); }
+    $('fPick').onclick = choosePhoto; $('fChange').onclick = choosePhoto;
+    $('fGal').onchange = function () { var f = this.files[0]; if (f) photoChosen(f); };
+    async function photoChosen(file) {
+      keepPhoto = false; aiSrc = 'photo'; mealFile = file;
+      if (vrec) { vrec.stop(); vrec = null; } $('fVr').hidden = true; $('fVoice').hidden = false; $('fHeard').innerHTML = '';
+      $('fImg').src = URL.createObjectURL(file); $('fPrev').hidden = false; $('fPick').hidden = true;
+      var st = $('fAi'); st.className = 'ai-status'; st.hidden = false; st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Looking at your meal… this usually takes 5 to 20 seconds.'; $('fItems').innerHTML = '';
         try {
           var data = await photoData(file, 1280, 0.82), r, j;
           // The free photo reader is sometimes busy for a few seconds: try up to 3 times before giving up.
           var t0 = Date.now();
           for (var att = 0; att < 3 && (att === 0 || Date.now() - t0 < 40000); att++) {
-            if (att) { if (!$('fAi')) return; st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Still working on it… one moment.'; await new Promise(function (ok) { setTimeout(ok, att * 2500); }); }
+            if (att) { if (!$('fAi') || mealFile !== file) return; st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Still working on it… one moment.'; await new Promise(function (ok) { setTimeout(ok, att * 2500); }); }
             try {
               var ses = await sb.auth.getSession(), tok = ses.data && ses.data.session && ses.data.session.access_token;
               r = await fetch('/api/read-meal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ image: data }) });
@@ -2709,20 +2718,19 @@
             } catch (ne) { r = { ok: false, status: 0 }; j = {}; }
             if (r.ok || [400, 401, 403, 413].includes(r.status)) break;
           }
-          if (!$('fAi')) return;
+          if (!$('fAi') || aiSrc !== 'photo' || mealFile !== file) return;
           if (!r.ok) throw new Error(j.error || 'failed');
-          if (!j.is_food || !(j.items || []).length) { st.innerHTML = 'We couldn\'t see any food in this photo. Try another photo, or use 🔍 Search.'; return; }
+          if (!j.is_food || !(j.items || []).length) { st.innerHTML = 'We couldn\'t see any food in this photo. Try another photo, or search for the food below.'; return; }
           st.className = 'ai-status ok'; st.innerHTML = '✓ Found ' + j.items.length + ' item' + (j.items.length === 1 ? '' : 's') + '. Check the portions, then add.' + (j.note ? '<br><span class="tk-small">' + esc(j.note) + '</span>' : '');
           ev('tracker_meal_photo', { items: j.items.length });
           showItems(j.items);
         } catch (e) {
-          if (!$('fAi')) return;
+          if (!$('fAi') || aiSrc !== 'photo' || mealFile !== file) return;
           st.className = 'ai-status';
           st.innerHTML = 'The photo reader is busy right now, so we couldn\'t work out the calories. You can still log this meal with your photo.<button type="button" class="tk-btn block" id="fManual" style="margin-top:10px">Log it myself, with this photo</button><button type="button" class="tk-btn ghost block" id="fRetry" style="margin-top:8px">Try the photo reader again</button>';
-          $('fManual').onclick = function () { keepPhoto = true; tab('custom'); };
-          $('fRetry').onclick = function () { var inp = $('fGal'); try { var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; } catch (x) {} inp.onchange.call({ files: [file] }); };
+          $('fManual').onclick = function () { keepPhoto = true; paneCustom(); $('fPane').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+          $('fRetry').onclick = function () { photoChosen(file); };
         }
-      };
     }
       // Eggs are counted, not weighed: per large egg (about 50 g edible) and per egg white.
       var EGG = { whole: { k: 72, p: 6.3, c: 0.4, f: 4.8, one: 'whole egg', many: 'whole eggs' }, white: { k: 17, p: 3.6, c: 0.2, f: 0.1, one: 'egg white', many: 'egg whites' } };
@@ -2777,23 +2785,23 @@
         };
       }
     // Voice: "200 grams grilled chicken breast, 100 grams rice and 50 grams mixed vegetables" → items to check, then add.
-    function paneVoice() {
-      aiSrc = 'voice';
-      $('fPane').innerHTML = '<p class="tk-muted fd-intro">Tap record and say what you ate, with the amounts. For example: <i>"200 grams grilled chicken breast, 100 grams rice and 50 grams mixed vegetables"</i>. We\'ll work out the calories for you to check before adding.</p><div id="fVr"></div><div id="fAi" class="ai-status" role="status" hidden></div><div id="fHeard"></div><div id="fItems"></div>';
+    $('fVoice').onclick = function () {
+      aiSrc = 'voice'; $('fVoice').hidden = true; $('fVr').hidden = false;
       vrec = voiceBox($('fVr'), { hint: 'Say the food and how much, e.g. grams or pieces', example: 'e.g. 200 g grilled chicken breast, 100 g rice, 50 g mixed vegetables', onSend: async function (payload) {
         var st = $('fAi'); if (!st) return; st.className = 'ai-status'; st.hidden = false; $('fHeard').innerHTML = ''; $('fItems').innerHTML = '';
         st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> ' + (payload.audio ? 'Listening to your message…' : 'Working it out…') + ' this usually takes 5 to 15 seconds.';
         try {
           var j = await voiceRead('voice_food', payload, function () { if ($('fAi')) st.innerHTML = '<span class="ai-spin" aria-hidden="true"></span> Still working on it… one moment.'; });
-          if (!$('fAi') || aiSrc !== 'voice') return;
+          if (!$('fAi')) return;
+          aiSrc = 'voice'; $('fPrev').hidden = true; $('fPick').hidden = false;
           $('fHeard').innerHTML = heardLine(j.heard);
-          if (!j.is_food || !(j.items || []).length) { st.innerHTML = 'We couldn\'t hear any food in that. Try again and say the food and the amount, e.g. "150 grams salmon".'; return; }
+          if (!j.is_food || !(j.items || []).length) { $('fItems').innerHTML = ''; st.innerHTML = 'We couldn\'t hear any food in that. Try again and say the food and the amount, e.g. "150 grams salmon".'; return; }
           st.className = 'ai-status ok'; st.innerHTML = '✓ Found ' + j.items.length + ' item' + (j.items.length === 1 ? '' : 's') + '. Check the amounts, then add.' + (j.note ? '<br><span class="tk-small">' + esc(j.note) + '</span>' : '');
           ev('tracker_meal_voice', { items: j.items.length, typed: !!payload.text });
           showItems(j.items);
         } catch (e) {
           if (!$('fAi')) return;
-          st.innerHTML = e.status === 413 ? 'That message was too long. Please keep it under a minute.' : 'The reader is busy right now. Please try again in a moment, or use 🔍 Search.';
+          st.innerHTML = e.status === 413 ? 'That message was too long. Please keep it under a minute.' : 'The reader is busy right now. Please try again in a moment, or search for the food below.';
         }
       } });
     }
@@ -2810,7 +2818,8 @@
         this.disabled = true; if (keepPhoto && mealFile) await savePhoto([o]); if (await addFoodRows([o])) { toast('Added ' + n); done(); } else this.disabled = false;
       };
     }
-    if (startTab) tab(startTab); else paneSearch();
+    paneSearch();
+    if (startTab === 'photo') choosePhoto(); else if (startTab === 'voice') $('fVoice').onclick(); else if (startTab === 'custom') paneCustom();
   }
 
   // ---------- PROGRESS ----------

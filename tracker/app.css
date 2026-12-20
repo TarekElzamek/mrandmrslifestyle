@@ -932,3 +932,9 @@ a{color:var(--acc)}
 .bal-res.warn{border-color:rgba(255,92,108,.4);background:rgba(255,92,108,.07)}.bal-res.warn b{color:#ff8a96}
 .bal-past b.dn{color:var(--acc)}
 .tk-top img{height:40px;width:auto}
+
+/* Log food: same layout as Log cardio */
+.fm .fd-slab{display:block;margin-top:16px}
+.fm .fd-slab+.fd-q{margin-top:6px}
+.fm .fd-own{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--acc)}
+.fm .fd-own svg{width:18px;height:18px}
