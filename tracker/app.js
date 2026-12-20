@@ -373,7 +373,7 @@
 
 
   // ---------- Mr & Mrs app: premium Today (black and gold, with Tarek and Chloe) ----------
-  var NX = BR.key === 'mml';
+  var NX = BR.key === 'mml' || BR.key === 'tpr', TPR = BR.key === 'tpr';
   var ICON_DB = '<svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="8" width="4" height="8" rx="1"/><rect x="19" y="8" width="4" height="8" rx="1"/><path d="M7 12h12"/></svg>';
   var ICON_BOWL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM14 7c1-2 3-3 5-3"/></svg>';
   var ICON_HOME = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>';
@@ -401,19 +401,19 @@
   function nxToday(name, hello) {
     var other = viewingOther(), d = today(), b = burnOn(d), t = fTot(d), eat = Math.round(t.kcal), plan = nutPlan(), goal = plan.missing ? null : plan;
     var h = '<section class="nx-hero">' +
-      '<svg class="nx-ring" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="nxRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4D2"/><stop offset=".18" stop-color="#F3D68A"/><stop offset=".4" stop-color="#D4A64C" stop-opacity=".85"/><stop offset=".58" stop-color="#A8802F" stop-opacity=".35"/><stop offset=".72" stop-color="#8A6A2A" stop-opacity="0"/></linearGradient><linearGradient id="nxShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".9"/><stop offset=".3" stop-color="#E2B85C" stop-opacity=".45"/><stop offset=".5" stop-color="#E2B85C" stop-opacity="0"/></linearGradient><filter id="nxGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs><circle cx="100" cy="100" r="78" fill="none" stroke="url(#nxShine)" stroke-width="5" filter="url(#nxGlow)"/><circle cx="100" cy="100" r="78" fill="none" stroke="url(#nxRing)" stroke-width="1.3"/></svg>' +
-      '<img class="nx-couple" src="/tracker/img/hero-couple.webp" alt="Tarek and Chloe, Mr &amp; Mrs Lifestyle" width="520" height="399">' +
+      '<svg class="nx-ring" viewBox="0 0 200 200" aria-hidden="true"><defs>' + (TPR ? '<linearGradient id="nxRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9A07E"/><stop offset=".2" stop-color="#A97A55"/><stop offset=".42" stop-color="#795033" stop-opacity=".8"/><stop offset=".6" stop-color="#795033" stop-opacity=".3"/><stop offset=".74" stop-color="#795033" stop-opacity="0"/></linearGradient><linearGradient id="nxShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9CDB4" stop-opacity=".9"/><stop offset=".3" stop-color="#B08A6E" stop-opacity=".4"/><stop offset=".5" stop-color="#B08A6E" stop-opacity="0"/></linearGradient>' : '<linearGradient id="nxRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4D2"/><stop offset=".18" stop-color="#F3D68A"/><stop offset=".4" stop-color="#D4A64C" stop-opacity=".85"/><stop offset=".58" stop-color="#A8802F" stop-opacity=".35"/><stop offset=".72" stop-color="#8A6A2A" stop-opacity="0"/></linearGradient><linearGradient id="nxShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".9"/><stop offset=".3" stop-color="#E2B85C" stop-opacity=".45"/><stop offset=".5" stop-color="#E2B85C" stop-opacity="0"/></linearGradient>') + '<filter id="nxGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs><circle cx="100" cy="100" r="78" fill="none" stroke="url(#nxShine)" stroke-width="5" filter="url(#nxGlow)"/><circle cx="100" cy="100" r="78" fill="none" stroke="url(#nxRing)" stroke-width="1.3"/></svg>' +
+      (TPR ? '<img class="nx-couple nx-chloe" src="/pilates-room/app/hero-chloe.webp" alt="Chloe, The Pilates Room" width="400" height="532">' : '<img class="nx-couple" src="/tracker/img/hero-couple.webp" alt="Tarek and Chloe, Mr &amp; Mrs Lifestyle" width="520" height="399">') +
       '<div class="nx-hello"><div class="nx-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>' +
       '<h1>' + (other ? esc(S.target.name || 'Client') + '\'s<br><em>training</em>' : hello + ',<br><em>' + esc(name || 'there') + '</em>') + '</h1>' +
       '<p class="nx-quote">Stay consistent. Progress takes discipline, not perfection.</p></div></section>';
-    if (BR.journey) h += '<div id="tdJourney"></div>';
     if (!other) h += '<div class="nx-voice" id="nxVoice"><button type="button" class="nx-voice-go" id="nxVoiceGo"><span class="nx-mic">' + ICON.mic + '</span><span><b>Tell us what you ate or your cardio</b><small>e.g. "200 g chicken and rice" or "30 minutes on the treadmill"</small></span></button><div id="nxVr" hidden></div><div id="nxVoiceOut">' + (S.vq || '') + '</div></div>';
+    if (BR.journey) h += '<div id="tdJourney"></div>';
     h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>';
     // calories in vs out
     var bal = b.total != null ? b.total - eat : null, frac = b.total ? Math.max(0, Math.min(1, eat / b.total)) : 0;
     h += '<div class="nx-card nx-cal"><div class="nx-head"><b>' + (other ? esc((S.target.name || 'Client').split(' ')[0]) + '\'s calories' : 'Calories In vs Out') + ' · Today</b><button type="button" class="nx-link" id="calMore">View Details ›</button></div>' +
       '<div class="nx-cal-row"><button type="button" class="nx-side" id="balBurn">' + NXI.flame + '<b>' + (b.total != null ? nf(b.total) : '–') + ' <small>kcal</small></b><span>Burned</span></button>' +
-      '<div class="nx-gauge"><svg viewBox="0 0 160 92" role="img" aria-label="' + (bal == null ? 'Calories burned not available yet' : nf(Math.abs(bal)) + ' kcal ' + (bal >= 0 ? 'deficit' : 'surplus')) + '"><path d="M10 86 A70 70 0 0 1 150 86" fill="none" stroke="#262626" stroke-width="11" stroke-linecap="round"/>' + (frac > 0 ? '<path d="M10 86 A70 70 0 0 1 150 86" fill="none" stroke="' + (bal < 0 ? '#e06c5f' : 'var(--gold)') + '" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="' + Math.max(1, Math.round(frac * 100)) + ' 100"/>' : '') + '</svg>' +
+      '<div class="nx-gauge"><svg viewBox="0 0 160 92" role="img" aria-label="' + (bal == null ? 'Calories burned not available yet' : nf(Math.abs(bal)) + ' kcal ' + (bal >= 0 ? 'deficit' : 'surplus')) + '"><path d="M10 86 A70 70 0 0 1 150 86" fill="none" style="stroke:var(--nx-track,#262626)" stroke-width="11" stroke-linecap="round"/>' + (frac > 0 ? '<path d="M10 86 A70 70 0 0 1 150 86" fill="none" stroke="' + (bal < 0 ? '#e06c5f' : 'var(--gold)') + '" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="' + Math.max(1, Math.round(frac * 100)) + ' 100"/>' : '') + '</svg>' +
       '<div class="nx-gauge-mid">' + NXI.flame + '<b>' + (bal == null ? '–' : nf(Math.abs(bal))) + ' <small>kcal</small></b><span>' + (bal == null ? 'Add your weight in Body' : bal >= 0 ? 'Deficit' : 'Surplus') + '</span></div></div>' +
       '<button type="button" class="nx-side" id="balEat">' + NXI.fork + '<b>' + nf(eat) + ' <small>kcal</small></b><span>Eaten</span></button></div></div>';
     // macros
@@ -421,13 +421,14 @@
     h += '<div class="nx-card nx-mac"><div class="nx-head"><b>Macronutrients</b><span>' + nf(eat) + (goal ? ' / ' + nf(goal.kcal) : '') + ' kcal</span></div><div class="nx-mac-row">' +
       mac(NXI.arm, 'Protein', t.p, goal && goal.protein) + mac(NXI.wheat, 'Carbs', t.c, goal && goal.carbs) + mac(NXI.drop, 'Fats', t.f, goal && goal.fat) + '</div></div>';
     // plan / nutrition / progress tiles
-    function tile(go, img, title, sub) { return '<button type="button" class="nx-tile" data-nxgo="' + go + '"><img src="/tracker/img/' + img + '.webp" alt="" loading="lazy"><span class="nx-tile-t"><b>' + title + '</b><small>' + sub + '</small></span>' + NXI.go + '</button>'; }
-    h += '<div class="nx-tiles">' + tile('plan', 'tile-plan', 'My Plan', 'Today\'s workout') + tile('food', 'tile-food', 'My Nutrition', 'Today\'s meals') + tile('progress', 'tile-progress', 'My Progress', 'Photos, weight &amp; stats') + '</div>';
+    var TILEI = { 'tile-plan': ICON.plan, 'tile-food': ICON.food, 'tile-progress': ICON.progress };
+    function tile(go, img, title, sub) { return '<button type="button" class="nx-tile' + (TPR ? ' nx-tile-i' : '') + '" data-nxgo="' + go + '">' + (TPR ? '<span class="nx-tile-ic">' + TILEI[img] + '</span>' : '<img src="/tracker/img/' + img + '.webp" alt="" loading="lazy">') + '<span class="nx-tile-t"><b>' + title + '</b><small>' + sub + '</small></span>' + NXI.go + '</button>'; }
+    h += '<div class="nx-tiles">' + tile('plan', 'tile-plan', 'My Plan', TPR ? 'Today\'s session' : 'Today\'s workout') + tile('food', 'tile-food', 'My Nutrition', 'Today\'s meals') + tile('progress', 'tile-progress', 'My Progress', 'Photos, weight &amp; stats') + '</div>';
     // this week's goal
     var g = weekGoal(), C = 157;
-    h += '<div class="nx-card nx-goal"><span class="nx-goal-ic">' + NXI.cal + '</span><div class="nx-goal-t"><b>This Week\'s Goal</b><span>' + Math.min(g.lifts, 99) + ' of ' + g.tW + ' workouts <i>|</i> ' + g.cardio + ' of ' + g.tC + ' cardio</span>' +
+    h += '<div class="nx-card nx-goal"><span class="nx-goal-ic">' + NXI.cal + '</span><div class="nx-goal-t"><b>This Week\'s Goal</b><span>' + Math.min(g.lifts, 99) + ' of ' + g.tW + (TPR ? ' sessions' : ' workouts') + ' <i>|</i> ' + g.cardio + ' of ' + g.tC + ' cardio</span>' +
       '<div class="nx-seg" style="grid-template-columns:repeat(' + (g.tW + g.tC) + ',minmax(0,1fr))">' + Array.apply(null, Array(g.tW + g.tC)).map(function (_, i) { return '<i' + (i < Math.min(g.lifts, g.tW) + Math.min(g.cardio, g.tC) ? ' class="on"' : '') + '></i>'; }).join('') + '</div></div>' +
-      '<div class="nx-pct"><svg viewBox="0 0 60 60" role="img" aria-label="' + g.pct + ' percent of this week\'s goal"><circle cx="30" cy="30" r="25" fill="none" stroke="#262626" stroke-width="6"/>' + (g.pct ? '<circle cx="30" cy="30" r="25" fill="none" stroke="var(--gold)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + Math.max(1, Math.round(g.pct / 100 * C)) + ' ' + C + '" transform="rotate(-90 30 30)"/>' : '') + '</svg><b>' + g.pct + '%</b></div></div>';
+      '<div class="nx-pct"><svg viewBox="0 0 60 60" role="img" aria-label="' + g.pct + ' percent of this week\'s goal"><circle cx="30" cy="30" r="25" fill="none" style="stroke:var(--nx-track,#262626)" stroke-width="6"/>' + (g.pct ? '<circle cx="30" cy="30" r="25" fill="none" stroke="var(--gold)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + Math.max(1, Math.round(g.pct / 100 * C)) + ' ' + C + '" transform="rotate(-90 30 30)"/>' : '') + '</svg><b>' + g.pct + '%</b></div></div>';
     return h;
   }
 
@@ -506,7 +507,7 @@
     h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>' :
       '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Photo or voice</small></span></button>' +
       '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>';
-    if (BR.key !== 'tpr') h += '<button type="button" class="td-cardio td-muscle" id="trainMuscle">' + ICON_MUSCLE + '<span><b>Train a muscle</b><small>Tap the body and get a workout for it</small></span><i aria-hidden="true">›</i></button>';
+    h += '<button type="button" class="td-cardio td-muscle" id="trainMuscle">' + ICON_MUSCLE + '<span><b>Train a muscle</b><small>Tap the body and get a workout for it</small></span><i aria-hidden="true">›</i></button>';
     h += balanceCard();
     h += todayFoodCard();
     }
@@ -3362,6 +3363,10 @@
     { id: 'glutes', label: 'Glutes', side: 'b', m: ['glutes', 'glute medius'], cats: ['Glutes'] },
     { id: 'hamstrings', label: 'Hamstrings', side: 'b', m: ['hamstrings'] }
   ];
+  if (BR.key === 'tpr') { // the studio's Pilates library words its muscles a little differently
+    var MUS_TPR = { glutes: ['outer glutes'], reardelts: ['rear shoulders'], shoulders: ['side shoulders', 'arms'], abs: ['deep abs'], lowerback: ['back extensors', 'spine'], upperback: ['back'], adductors: ['inner and outer thighs'] };
+    MUS.forEach(function (x) { if (MUS_TPR[x.id]) x.m = x.m.concat(MUS_TPR[x.id]); });
+  }
   var MUSMAP = {}; MUS.forEach(function (x) { MUSMAP[x.id] = x; });
   // Right-hand half of each muscle (x from 100 to the right), in a 200 × 440 box per view.
   var BODY_F = {
@@ -3494,7 +3499,7 @@
     var v = $('view'); S.exCat = S.exCat || 'All'; S.exQ = S.exQ || '';
     var withVid = EX.filter(function (e) { return vidsFor(e.name).length; }).length;
     v.innerHTML = '<h1 class="tk-h1">Exercise <em>library</em></h1><p class="tk-sub">' + EX.length + ' exercises, ' + withVid + ' with your own demo videos. Tap one to watch it.</p>' +
-      (BR.key !== 'tpr' ? '<button type="button" class="td-cardio td-muscle" id="xMuscle" style="margin-top:12px">' + ICON_MUSCLE + '<span><b>Pick by muscle</b><small>Tap the body to see exercises for each muscle</small></span><i aria-hidden="true">›</i></button>' : '') +
+      (true ? '<button type="button" class="td-cardio td-muscle" id="xMuscle" style="margin-top:12px">' + ICON_MUSCLE + '<span><b>Pick by muscle</b><small>Tap the body to see exercises for each muscle</small></span><i aria-hidden="true">›</i></button>' : '') +
       '<div class="tk-field"><label class="sr" for="xQ">Search exercises</label><input class="tk-input" id="xQ" type="search" placeholder="Search exercises" value="' + esc(S.exQ) + '"></div>' +
       '<div class="chips" role="group" aria-label="Filter by muscle group">' + ['All', 'With video'].concat(CATS).map(function (c) { return '<button type="button" aria-pressed="' + (S.exCat === c) + '" data-xc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div class="tk-card" id="xList"></div>';
     function draw() {
