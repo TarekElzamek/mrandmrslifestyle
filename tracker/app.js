@@ -10,10 +10,12 @@
       if (busy || document.visibilityState !== 'visible' || document.querySelector('.modal')) return; busy = true;
       fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
         var live = (h.match(/\/tracker\/app\.js\?v=(\d+)/) || [])[1];
-        if (live && +live > +v && !document.querySelector('.modal')) location.reload();
+        if (live && +live > +v && !document.querySelector('.modal')) { var u = new URL(location.href); u.searchParams.set('u', live); location.replace(u.toString()); }
       }).catch(function () {}).then(function () { busy = false; });
     };
     document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
+    setTimeout(check, 4000);
     setInterval(check, 5 * 60 * 1000);
   })();
   var SUPA_URL = 'https://iwtkphupsobwiaiqvkok.supabase.co';
