@@ -986,7 +986,7 @@ button.nx-tick.on{background:radial-gradient(circle,#7fd3a5 0 14px,transparent 1
 
 /* progress photos: automatic before & after */
 .pp-ba .chips{margin-top:6px}
-.pp-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.pp-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
 .pp-side{margin:0}
 .pp-img{display:block;width:100%;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#111;border:1px solid var(--line);padding:0}
 .pp-img img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1005,3 +1005,11 @@ button.nx-tick.on{background:radial-gradient(circle,#7fd3a5 0 14px,transparent 1
 .pp-edl svg{width:14px;height:14px}
 .pp-epv{border-radius:14px;overflow:hidden;background:#111;max-height:46vh;display:flex;justify-content:center}
 .pp-epv img{max-width:100%;max-height:46vh;object-fit:contain;display:block}
+.pp-side figcaption span{display:block}
+.pp-img img{transform-origin:center;will-change:transform}
+.pp-img.adj{cursor:grab;touch-action:none;outline:2px dashed var(--gold);outline-offset:2px}
+.pp-zl{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:.78rem;color:var(--muted)}
+.pp-zl input{flex:1;min-width:0;width:100%;accent-color:var(--gold)}
+.pp-same{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.35);font-size:.88rem;text-align:center}
+.pp-adjhint{text-align:center;margin-top:12px}
+.photos figure img{transform-origin:center}

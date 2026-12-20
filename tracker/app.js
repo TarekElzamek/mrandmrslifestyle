@@ -3075,11 +3075,15 @@
   // Saved as body_logs rows (photo only) so the coach sees them too. Path: <user>/progress/<pose>/<date>-<ts>.jpg
   var PP_POSES = [['front', 'Front'], ['side', 'Side'], ['back', 'Back']];
   function ppPose(path) { var m = /\/progress\/(front|side|back)\//.exec(path || ''); return m ? m[1] : null; }
+  // Zoom & position for each photo, kept in the row's notes so client and coach see the same: '… · fit 1.30,4.0,-6.5' (zoom, x %, y %)
+  function ppFit(row) { var m = /fit (\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec((row && row.notes) || ''); return m ? { z: +m[1], x: +m[2], y: +m[3] } : { z: 1, x: 0, y: 0 }; }
+  function ppFitCss(f) { return f.z === 1 && !f.x && !f.y ? '' : ' style="transform:translate(' + f.x + '%,' + f.y + '%) scale(' + f.z + ')"'; }
+  function ppNotes(pose, f) { return 'Progress photo · ' + pose + (f && (f.z !== 1 || f.x || f.y) ? ' · fit ' + f.z.toFixed(2) + ',' + f.x.toFixed(1) + ',' + f.y.toFixed(1) : ''); }
   function ppAll() { return (S.body || []).filter(function (b) { return ppPose(b.photo_path); }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.created_at < b.created_at ? -1 : 1); }); }
   function ppWeight(date) { var w = (S.body || []).filter(function (b) { return b.weight != null && b.date <= date; }); return w.length ? w[w.length - 1].weight : null; }
   function ppGap(a, b) { var d = Math.round((new Date(b) - new Date(a)) / 864e5); return d >= 14 ? Math.round(d / 7) + ' weeks' : d + (d === 1 ? ' day' : ' days'); }
   function progressPhotosHtml() {
-    var all = ppAll(), other = viewingOther(), fn = other ? esc(((S.target && S.target.full_name) || 'Client').split(' ')[0]) : '';
+    var all = ppAll(), other = viewingOther(), fn = other ? esc(((S.target && (S.target.name || S.target.email)) || 'Client').split(' ')[0]) : '';
     if (!S.ppPose || !all.some(function (b) { return ppPose(b.photo_path) === S.ppPose; })) { var hasP = PP_POSES.filter(function (p) { return all.some(function (b) { return ppPose(b.photo_path) === p[0]; }); })[0]; S.ppPose = hasP ? hasP[0] : (S.ppPose || 'front'); }
     var list = all.filter(function (b) { return ppPose(b.photo_path) === S.ppPose; });
     var h = '<h1 class="tk-h1">' + (other ? fn + '\'s <em>progress</em>' : 'My <em>progress</em>') + '</h1><p class="tk-sub">' + (other ? 'Progress photos, with the before &amp; after made automatically. Tap ✎ on a photo to change it.' : 'Add a photo every 2 to 4 weeks: same place, same light, same pose. Your before &amp; after builds itself.') + '</p>';
@@ -3091,16 +3095,18 @@
       var B = list[bi], A = list.length > 1 ? list[ai] : null;
       function side(row, label) {
         var w = row ? ppWeight(row.date) : null;
-        return '<figure class="pp-side">' + (row ? '<button type="button" class="pp-img" data-ppopen="' + esc(row.photo_path) + '" aria-label="Open the ' + label + ' photo full screen"><img data-pp="' + esc(row.photo_path) + '" alt="' + label + ' photo, ' + fmtDay(row.date) + '"></button>' : '<div class="pp-img pp-wait">' + ICON.camera + '<span>' + (other ? 'Waiting for the next photo' : 'Add your next photo to see your after') + '</span></div>') +
-          '<figcaption><b>' + label + '</b>' + (row ? '<span>' + fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (w ? ' · ' + w + ' kg' : '') + '</span><button type="button" class="tk-link pp-edl" data-ppedit="' + row.id + '">' + ICON.pen + ' Edit</button>' : '') + '</figcaption></figure>';
+        return '<figure class="pp-side">' + (row ? '<button type="button" class="pp-img" data-ppopen="' + esc(row.photo_path) + '" data-ppfr="' + row.id + '" aria-label="Open the ' + label + ' photo full screen"><img data-pp="' + esc(row.photo_path) + '" alt="' + label + ' photo, ' + fmtDay(row.date) + '"' + ppFitCss(ppFit(row)) + '></button>' : '<div class="pp-img pp-wait">' + ICON.camera + '<span>' + (other ? 'Waiting for the next photo' : 'Add your next photo to see your after') + '</span></div>') +
+          '<figcaption><b>' + label + '</b>' + (row ? '<span>' + fmtDay(row.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (w ? ' · ' + w + ' kg' : '') + '</span><button type="button" class="tk-link pp-edl" data-ppedit="' + row.id + '">' + ICON.pen + ' Edit date or photo</button>' + (S.ppAdj ? '<label class="pp-zl"><span>Zoom</span><input type="range" min="1" max="3" step="0.01" value="' + ppFit(row).z + '" data-ppz="' + row.id + '" aria-label="Zoom the ' + label + ' photo"></label>' : '') : '') + '</figcaption></figure>';
       }
       h += '<div class="pp-pair">' + side(B, 'Before') + side(A, 'After') + '</div>';
       if (A) {
         var wb = ppWeight(B.date), wa = ppWeight(A.date), dw = wb && wa ? r1(wa - wb) : null;
-        h += '<p class="pp-gap">' + ppGap(B.date, A.date) + ' apart' + (dw ? ' · ' + (dw > 0 ? '+' : '') + dw + ' kg' : '') + '</p>';
+        h += B.date === A.date ? '<p class="pp-same">Both photos have the same date. Tap <b>Edit date or photo</b> under the before photo and set the day it was really taken.</p>' : '<p class="pp-gap">' + ppGap(B.date, A.date) + ' apart' + (dw ? ' · ' + (dw > 0 ? '+' : '') + dw + ' kg' : '') + '</p>';
+        h += S.ppAdj ? '<p class="tk-small pp-adjhint">Drag each photo to move it and use the sliders to zoom, so both look the same size.</p><div class="tk-grid2" style="margin-top:8px"><button type="button" class="tk-btn ghost" id="ppAdjReset">Reset</button><button type="button" class="tk-btn" id="ppAdjSave">Save</button></div>'
+          : '<button type="button" class="tk-btn ghost block" id="ppAdj" style="margin-top:12px">' + ICON.pen + 'Zoom &amp; line up photos</button>';
         var opt = function (sel, lim) { return list.map(function (r, i) { return lim(i) ? '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + fmtDay(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) + '</option>' : ''; }).join(''); };
         if (list.length > 2) h += '<div class="tk-grid2 pp-pick"><div class="tk-field"><label for="ppB">Before</label><select class="tk-select" id="ppB">' + opt(bi, function (i) { return i < ai; }) + '</select></div><div class="tk-field"><label for="ppA">After</label><select class="tk-select" id="ppA">' + opt(ai, function (i) { return i > bi; }) + '</select></div></div>';
-        h += '<button type="button" class="tk-btn ghost block" id="ppShare" style="margin-top:12px">' + ICON.camera + 'Save before &amp; after image</button>';
+        if (!S.ppAdj) h += '<button type="button" class="tk-btn ghost block" id="ppShare" style="margin-top:10px">' + ICON.camera + 'Save before &amp; after image</button>';
       }
     }
     h += '</div>';
@@ -3112,7 +3118,7 @@
     if (all.length) {
       h += '<div class="tk-card"><span class="tk-tag">All photos</span><div class="photos">' + all.slice().reverse().map(function (b) {
         var cap = fmtDay(b.date, { day: 'numeric', month: 'short', year: '2-digit' }) + ' · ' + ppPose(b.photo_path);
-        return '<div class="pp-cell"><button type="button" class="ph-btn" data-ppopen="' + esc(b.photo_path) + '" aria-label="Open ' + esc(cap) + ' photo"><figure><img data-pp="' + esc(b.photo_path) + '" alt="Progress photo, ' + esc(cap) + '" loading="lazy"><figcaption>' + esc(cap) + '</figcaption></figure></button><button type="button" class="pp-del" data-ppedit="' + b.id + '" aria-label="Edit, replace or delete the ' + esc(cap) + ' photo">' + ICON.pen + '</button></div>';
+        return '<div class="pp-cell"><button type="button" class="ph-btn" data-ppopen="' + esc(b.photo_path) + '" aria-label="Open ' + esc(cap) + ' photo"><figure><img data-pp="' + esc(b.photo_path) + '" alt="Progress photo, ' + esc(cap) + '" loading="lazy"' + ppFitCss(ppFit(b)) + '><figcaption>' + esc(cap) + '</figcaption></figure></button><button type="button" class="pp-del" data-ppedit="' + b.id + '" aria-label="Edit, replace or delete the ' + esc(cap) + ' photo">' + ICON.pen + '</button></div>';
       }).join('') + '</div></div>';
     }
     return h;
@@ -3125,7 +3131,7 @@
   }
   function wireProgressPhotos() {
     var v = $('view'), all = ppAll();
-    v.querySelectorAll('[data-ppose]').forEach(function (b) { b.onclick = function () { S.ppPose = b.dataset.ppose; S.ppNew = S.ppPose; S.ppB = S.ppA = null; render(); }; });
+    v.querySelectorAll('[data-ppose]').forEach(function (b) { b.onclick = function () { S.ppPose = b.dataset.ppose; S.ppNew = S.ppPose; S.ppB = S.ppA = null; S.ppAdj = null; render(); }; });
     v.querySelectorAll('[data-ppnew]').forEach(function (b) { b.onclick = function () { S.ppNew = b.dataset.ppnew; v.querySelectorAll('[data-ppnew]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); }; });
     if ($('ppB')) $('ppB').onchange = function () { S.ppB = +this.value; render(); };
     if ($('ppA')) $('ppA').onchange = function () { S.ppA = +this.value; render(); };
@@ -3141,6 +3147,32 @@
     }; });
     v.querySelectorAll('[data-ppedit]').forEach(function (b) { b.onclick = function () { ppEdit(b.dataset.ppedit); }; });
     if ($('ppShare')) $('ppShare').onclick = ppShareImage;
+    if ($('ppAdj')) $('ppAdj').onclick = function () { S.ppAdj = {}; render(); };
+    if (S.ppAdj) ppWireAdjust(v);
+  }
+  // Line-up mode: drag a photo to move it, slider to zoom. Saved to both rows on Save.
+  function ppWireAdjust(v) {
+    var fits = S.ppAdj;
+    function rowOf(id) { return S.body.filter(function (x) { return x.id === id; })[0]; }
+    function cur(id) { return fits[id] || (fits[id] = ppFit(rowOf(id))); }
+    function clamp(f) { var lim = (f.z - 1) * 50 + 12; f.x = Math.max(-lim, Math.min(lim, f.x)); f.y = Math.max(-lim, Math.min(lim, f.y)); }
+    function paint(id) { var f = cur(id), img = v.querySelector('[data-ppfr="' + id + '"] img'); if (img) img.style.transform = 'translate(' + f.x + '%,' + f.y + '%) scale(' + f.z + ')'; }
+    v.querySelectorAll('[data-ppfr]').forEach(function (fr) {
+      var id = fr.dataset.ppfr, start = null; fr.classList.add('adj'); fr.onclick = function (e) { e.preventDefault(); };
+      fr.addEventListener('pointerdown', function (e) { var f = cur(id); start = { px: e.clientX, py: e.clientY, x: f.x, y: f.y, w: fr.clientWidth, h: fr.clientHeight }; fr.setPointerCapture(e.pointerId); });
+      fr.addEventListener('pointermove', function (e) { if (!start) return; var f = cur(id); f.x = start.x + (e.clientX - start.px) / start.w * 100; f.y = start.y + (e.clientY - start.py) / start.h * 100; clamp(f); paint(id); });
+      ['pointerup', 'pointercancel'].forEach(function (t) { fr.addEventListener(t, function () { start = null; }); });
+    });
+    v.querySelectorAll('[data-ppz]').forEach(function (r) { r.oninput = function () { var f = cur(r.dataset.ppz); f.z = +r.value; clamp(f); paint(r.dataset.ppz); }; });
+    $('ppAdjReset').onclick = function () { Object.keys(fits).forEach(function (id) { fits[id] = { z: 1, x: 0, y: 0 }; paint(id); }); v.querySelectorAll('[data-ppz]').forEach(function (r) { r.value = 1; fits[r.dataset.ppz] = { z: 1, x: 0, y: 0 }; paint(r.dataset.ppz); }); };
+    $('ppAdjSave').onclick = async function () {
+      var btn = this; btn.disabled = true;
+      try {
+        for (var id in fits) { var row = rowOf(id); if (!row) continue; var notes = ppNotes(ppPose(row.photo_path), fits[id]);
+          if (notes === row.notes) continue; var r = await sb.from('body_logs').update({ notes: notes }).eq('id', id); if (r.error) throw r.error; row.notes = notes; }
+        S.ppAdj = null; ev('tracker_progress_lineup', {}); toast('Saved'); render();
+      } catch (e) { btn.disabled = false; toast('Could not save: ' + (e.message || e)); }
+    };
   }
   // Edit a progress photo: replace the picture, change the pose or date, or delete it.
   async function ppEdit(id) {
@@ -3166,7 +3198,7 @@
           path = S.target.id + '/progress/' + pose + '/' + date + '-' + Date.now() + '.jpg';
           var up = await sb.storage.from('progress-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
         }
-        var r = await sb.from('body_logs').update({ date: date, photo_path: path, notes: 'Progress photo · ' + pose }).eq('id', row.id).select().single();
+        var r = await sb.from('body_logs').update({ date: date, photo_path: path, notes: ppNotes(pose, newFile ? null : ppFit(row)) }).eq('id', row.id).select().single();
         if (r.error) { if (path !== oldPath) await sb.storage.from('progress-photos').remove([path]); throw r.error; }
         if (path !== oldPath) { sb.storage.from('progress-photos').remove([oldPath]); if (S.ppUrl) delete S.ppUrl[oldPath]; }
         Object.assign(row, r.data); S.body.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -3213,9 +3245,9 @@
       x.fillStyle = '#f2ede3'; x.font = '400 56px "DM Serif Display", Georgia, serif'; x.fillText('Before & After', W / 2, 124);
       var caps = $('view').querySelectorAll('.pp-pair figcaption span');
       [0, 1].forEach(function (k) {
-        var img = im[k], dx = pad + k * (cw + pad), s = Math.max(cw / img.width, ch / img.height), sw = cw / s, sh = ch / s;
+        var img = im[k], dx = pad + k * (cw + pad), fr = bS[k].closest('[data-ppfr]'), f = ppFit(S.body.filter(function (r) { return fr && r.id === fr.dataset.ppfr; })[0]), s = Math.max(cw / img.width, ch / img.height) * f.z, iw = img.width * s, ih = img.height * s, cx = dx + cw / 2 + f.x / 100 * cw, cy = top + ch / 2 + f.y / 100 * ch;
         x.save(); x.beginPath(); if (x.roundRect) x.roundRect(dx, top, cw, ch, 22); else x.rect(dx, top, cw, ch); x.clip();
-        x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, dx, top, cw, ch); x.restore();
+        x.drawImage(img, cx - iw / 2, cy - ih / 2, iw, ih); x.restore();
         x.fillStyle = gold; x.font = '700 30px Inter, system-ui, sans-serif'; x.fillText(k ? 'AFTER' : 'BEFORE', dx + cw / 2, top + ch + 52);
         x.fillStyle = 'rgba(242,237,227,.75)'; x.font = '400 26px Inter, system-ui, sans-serif'; x.fillText(caps[k] ? caps[k].textContent : '', dx + cw / 2, top + ch + 92);
       });
