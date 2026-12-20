@@ -364,7 +364,7 @@
     $('nav').innerHTML = tabs.map(function (t) { return '<button type="button" data-tab="' + t[0] + '"' + (navOn === t[0] ? ' aria-current="page"' : '') + '>' + (t[2] || ICON[t[0]]) + t[1] + '</button>'; }).join('');
     $('nav').querySelectorAll('button').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); }; });
     Object.keys(S.chart).forEach(function (k) { try { S.chart[k].destroy(); } catch (e) {} delete S.chart[k]; });
-    ({ today: renderToday, plan: renderPlan, body: renderBody, progress: renderProgress, history: renderHistory, clients: renderClients, hub: renderHub, workouts: renderWorkouts, exercises: renderExercises, menu: renderMenu, habits: renderHabits, food: renderFood, more: renderMore })[S.tab]();
+    ({ today: renderToday, plan: renderPlan, body: renderBody, progress: renderProgress, history: renderHistory, clients: renderClients, hub: renderHub, workouts: renderWorkouts, exercises: renderExercises, menu: renderMenu, habits: renderHabits, food: renderFood, more: renderMore, coach: renderCoachAI })[S.tab]();
     if (S.tab === 'today' && BR.journey && $('tdJourney')) journeyCard().then(function (html) { var el = $('tdJourney'); if (el && html) el.innerHTML = html; });
     if (S.tab === 'today' && !isCoach() && !(S.draft && !S.overview)) coachCard().then(function (html) { if (html && S.tab === 'today' && !(S.draft && !S.overview) && !$('view').querySelector('.coach-card')) { $('view').insertAdjacentHTML('beforeend', html); if ($('nxCheckin')) $('nxCheckin').onclick = openCheckin; } });
   }
@@ -410,7 +410,7 @@
       '<p class="nx-quote">Stay consistent. Progress takes discipline, not perfection.</p></div></section>';
     if (!other) h += '<div class="nx-voice" id="nxVoice"><button type="button" class="nx-voice-go" id="nxVoiceGo"><span class="nx-mic">' + ICON.mic + '</span><span><b>Tell us what you ate or your cardio</b><small>e.g. "200 g chicken and rice" or "30 minutes on the treadmill"</small></span></button><div id="nxVr" hidden></div><div id="nxVoiceOut">' + (S.vq || '') + '</div></div>';
     if (BR.journey) h += '<div id="tdJourney"></div>';
-    h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>';
+    h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>' + (other ? '' : '<button type="button" class="aic-entry" id="openAic">' + ICON_SPARK + '<span><b>Ask your AI Coach</b><small>Food, training, sleep, progress</small></span><span class="menu-arrow" aria-hidden="true">›</span></button>');
     // calories in vs out
     var bal = b.total != null ? b.total - eat : null, fb = calFeedback(bal, plan.goal), frac = b.total ? Math.max(0, Math.min(1, eat / b.total)) : 0;
     h += '<div class="nx-card nx-cal"><div class="nx-head"><b>' + (other ? esc((S.target.name || 'Client').split(' ')[0]) + '\'s calories' : 'Calories In vs Out') + ' · Today</b><button type="button" class="nx-link" id="calMore">View Details ›</button></div>' +
@@ -593,10 +593,105 @@
   function renderMore() {
     var v = $('view');
     function item(id, icon, label, sub) { return '<button type="button" class="menu-item" data-mo="' + id + '">' + icon + '<span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span aria-hidden="true" class="menu-arrow">›</span></button>'; }
-    var h = '<h1 class="tk-h1">More</h1><div class="menu" style="margin-top:14px">' + item('body', ICON.body, 'Body', 'Weight, InBody scans and progress photos') + item('habits', ICON.check, 'Habits', 'Steps, water, sleep, mood') + item('muscle', ICON_MUSCLE, 'Train a muscle', 'Tap the body and get a workout') + item('settings', ICON.gear, 'Settings', 'Rest timer, sign out') + '</div>' +
+    var h = '<h1 class="tk-h1">More</h1><div class="menu" style="margin-top:14px">' + (viewingOther() ? '' : item('coach', ICON_SPARK, 'AI Coach', 'Ask about your training, food and progress')) + item('body', ICON.body, 'Body', 'Weight, InBody scans and progress photos') + item('habits', ICON.check, 'Habits', 'Steps, water, sleep, mood') + item('muscle', ICON_MUSCLE, 'Train a muscle', 'Tap the body and get a workout') + item('settings', ICON.gear, 'Settings', 'Rest timer, sign out') + '</div>' +
       '<div class="menu" style="margin-top:14px"><a class="menu-item" href="https://wa.me/' + BR.wa + '" target="_blank" rel="noopener">' + ICON.info + '<span><b>Support</b><small>Something not working? Tell us</small></span><span aria-hidden="true" class="menu-arrow">›</span></a></div>';
     v.innerHTML = h;
     v.querySelectorAll('[data-mo]').forEach(function (b) { b.onclick = function () { var k = b.dataset.mo; if (k === 'settings') return openSettings(); if (k === 'muscle') return openMuscleMap(); go(k); }; });
+  }
+
+  // ---------- AI COACH: chat that knows the client's plan, targets and logged progress (free Gemini, /api/coach-chat) ----------
+  // History stays on the phone. The AI only SUGGESTS plan changes; the client sends them to their coach on WhatsApp to approve.
+  var AIC_MAX = 20; // messages a day per person (free allowance)
+  var ICON_SPARK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  function aicKey(k) { return 'mm_aic_' + k + '_' + (S.me ? S.me.id : ''); }
+  function aicHist() { return lsGet(aicKey('h'), []) || []; }
+  function aicUsed() { var u = lsGet(aicKey('n'), null); return u && u.d === today() ? u.n : 0; }
+  async function aicCoach() {
+    if (!COACHES) { var r = await sb.from('profiles').select('id,name,avatar_url,bio,phone,instagram').eq('role', 'coach'); COACHES = r.data || []; }
+    var pool = COACHES.filter(function (x) { return x.name || x.bio; });
+    var c = (BR.coachName && pool.filter(function (x) { return (x.name || '').toLowerCase().indexOf(BR.coachName.toLowerCase()) > -1; })[0]) || pool[0] || {};
+    return { name: (c.name || (TPR ? 'Chloe' : 'Tarek')).split(' ')[0], wa: (c.phone || '').replace(/[^\d]/g, '') || BR.wa };
+  }
+  // A compact summary of the client's own data for the AI.
+  function aicContext(coachName) {
+    var L = [], me = S.target || {}, d = today(), p = nutPlan();
+    L.push('Client: ' + (me.name || 'client') + '. Head coach: ' + coachName + '. App: ' + (TPR ? 'The Pilates Room (Chloe, reformer Pilates)' : 'Mr & Mrs Lifestyle') + '.');
+    if (!p.missing) L.push('Daily targets: ' + p.kcal + ' kcal, protein ' + p.protein + ' g, carbs ' + p.carbs + ' g, fat ' + p.fat + ' g. Goal: ' + p.goal + (p.coach ? ' (set by the coach)' : ' (from their scan)') + '.');
+    else L.push('No calorie target yet (needs a ' + p.missing + ').');
+    var t = fTot(d), items = (S.food || []).filter(function (x) { return x.date === d; });
+    L.push('Eaten today: ' + Math.round(t.kcal) + ' kcal, ' + Math.round(t.p || 0) + ' g protein' + (items.length ? ' — ' + items.map(function (x) { return x.meal + ': ' + x.name + (x.amount ? ' ' + x.amount : '') + ' (' + x.kcal + ' kcal' + (x.protein ? ', ' + Math.round(x.protein) + ' g P' : '') + ')'; }).join('; ') : ' (nothing logged yet)') + '.');
+    var days = hLastDays(8).slice(0, 7), fd = days.map(function (x) { var tt = fTot(x); return tt.kcal ? x.slice(5) + ' ' + Math.round(tt.kcal) + 'kcal/' + Math.round(tt.p || 0) + 'gP' : ''; }).filter(Boolean);
+    L.push('Food last 7 days: ' + (fd.length ? fd.join(', ') : 'nothing logged') + '.');
+    var prog = S.programs.filter(function (x) { return x.active; })[0];
+    if (prog) L.push('Programme "' + prog.name + '": ' + (prog.days || []).map(function (dy, i) { return 'Day ' + (i + 1) + ' ' + (dy.name || '') + ' [' + (dy.exercises || []).map(function (e) { return e.name + (e.sets ? ' ' + (Array.isArray(e.sets) ? e.sets.length : e.sets) + 'x' + (e.reps || '') : ''); }).join(', ') + ']'; }).join(' | ').slice(0, 2500) + (prog.notes ? ' Notes: ' + String(prog.notes).slice(0, 300) : ''));
+    else L.push('No programme assigned yet.');
+    var W = S.workouts.slice(0, 6);
+    L.push('Recent workouts: ' + (W.length ? W.map(function (w) { return w.date + ' ' + (w.title || 'Workout') + (w.duration_min ? ' ' + w.duration_min + 'min' : '') + ' [' + (w.exercises || []).slice(0, 6).map(function (e) { var best = (e.sets || []).reduce(function (a, s) { return (+s.w || 0) > (+a.w || 0) ? s : a; }, {}); return e.name + (best.w ? ' ' + best.w + 'kg x' + (best.r || '') : best.r ? ' ' + best.r + (typeOf(e.name) === 'c' ? 'min' : ' reps') : ''); }).join(', ') + ']'; }).join(' | ') : 'none logged') + '. This week: ' + weekGoal().lifts + ' strength, ' + weekGoal().cardio + ' cardio sessions.');
+    var B = S.body || [], keys = ['weight', 'body_fat', 'fat_mass', 'muscle_mass', 'inbody_score'];
+    var bl = keys.map(function (k) { var a = series(B, k); if (!a.length) return ''; var f = a[0], l = a[a.length - 1]; return k + ' ' + l[k] + ' on ' + l.date + (a.length > 1 ? ' (first ' + f[k] + ' on ' + f.date + ')' : ''); }).filter(Boolean);
+    L.push('Body: ' + (bl.length ? bl.join('; ') : 'no weigh-in or scan logged') + '.');
+    var hb = hLastDays(7).map(function (x) { var r = hRow(x); return r && (r.sleep || r.steps) ? x.slice(5) + (r.sleep ? ' sleep ' + r.sleep + 'h' : '') + (r.steps ? ' steps ' + r.steps : '') + (r.energy ? ' energy ' + r.energy + '/5' : '') : ''; }).filter(Boolean);
+    if (hb.length) L.push('Sleep/steps last 7 days: ' + hb.join(', ') + '.');
+    var ci = weekCheckin(); if (ci && ci.notes) L.push('This week\'s check-in: ' + String(ci.notes).slice(0, 400));
+    return L.join('\n');
+  }
+  function aicBubble(m) {
+    if (m.role === 'user') return '<div class="aic-m me"><p>' + esc(m.text) + '</p></div>';
+    var txt = esc(m.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+    return '<div class="aic-m ai"><span class="aic-av" aria-hidden="true">' + ICON_SPARK + '</span><div><p>' + txt + '</p>' +
+      (m.urgent ? '<div class="aic-urg">Please message your coach about this now. For chest pain, fainting or trouble breathing, call <b>998</b>.</div>' : '') +
+      (m.suggestion ? '<div class="aic-sug"><span class="tk-tag">Suggested change</span><p>' + esc(m.suggestion) + '</p><button type="button" class="tk-btn sm" data-aicsend="' + esc(m.suggestion) + '">' + ICON.chat + 'Send to my coach to approve</button></div>' : '') + '</div></div>';
+  }
+  async function renderCoachAI() {
+    var v = $('view'), ok = lsGet(aicKey('ok'), false), coach = await aicCoach();
+    var h = '<button type="button" class="tk-link hb-back" id="aicBack">← Back</button><h1 class="tk-h1">AI <em>Coach</em></h1>';
+    if (!ok) {
+      h += '<div class="tk-card gold aic-intro"><span class="aic-big" aria-hidden="true">' + ICON_SPARK + '</span><p>Ask anything about your training, food, sleep or progress, any time. Your AI Coach knows your programme, your targets and what you\'ve logged, and answers the way ' + esc(coach.name) + ' coaches.</p>' +
+        '<ul class="aic-list"><li>It\'s an AI assistant, not ' + esc(coach.name) + '. ' + esc(coach.name) + ' still reviews your plan and replies on WhatsApp.</li><li>It never changes your plan. It can suggest a change for ' + esc(coach.name) + ' to approve.</li><li>It doesn\'t give medical advice. For pain, injury or medication, message your coach and see a doctor.</li><li><b>Privacy:</b> to answer, a summary of your app data (targets, food, workouts, scans, sleep) and your messages are sent to Google Gemini. Google may keep this data and use it to improve its services. Your chat stays on this phone.</li></ul>' +
+        '<button type="button" class="tk-btn block" id="aicOk">I understand, start</button></div>';
+      v.innerHTML = h; $('aicBack').onclick = function () { go('today'); };
+      $('aicOk').onclick = function () { lsSet(aicKey('ok'), true); ev('tracker_aicoach_consent'); render(); };
+      return;
+    }
+    var hist = aicHist();
+    h += '<p class="tk-sub">Knows your plan, targets and progress. ' + esc(coach.name) + ' approves any changes.</p><div class="aic-chat" id="aicChat">';
+    if (!hist.length) h += '<div class="aic-m ai"><span class="aic-av" aria-hidden="true">' + ICON_SPARK + '</span><div><p>Hi ' + esc(((S.target && S.target.name) || '').split(' ')[0] || 'there') + '! What can I help you with today?</p></div></div>';
+    h += hist.map(aicBubble).join('') + '<div id="aicTyping" class="aic-m ai" hidden><span class="aic-av" aria-hidden="true">' + ICON_SPARK + '</span><div><p class="aic-dots"><i></i><i></i><i></i></p></div></div></div>';
+    h += '<div class="chips aic-chips" role="group" aria-label="Ideas">' + ['What should I eat tonight to hit my protein?', 'I slept badly, should I still train?', 'How am I doing this week?', 'Why isn\'t my weight moving?'].map(function (q) { return '<button type="button" data-aicq="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
+    h += '<form class="aic-bar" id="aicForm"><label class="sr" for="aicIn">Message your AI Coach</label><textarea id="aicIn" rows="1" maxlength="1000" placeholder="Ask your AI Coach…"></textarea><button type="submit" class="tk-btn" id="aicSend" aria-label="Send">➤</button></form>';
+    h += '<p class="tk-small aic-foot">' + Math.max(0, AIC_MAX - aicUsed()) + ' of ' + AIC_MAX + ' messages left today' + (hist.length ? ' · <button type="button" class="tk-link" id="aicClear">Clear chat</button>' : '') + '</p>';
+    v.innerHTML = h;
+    var chat = $('aicChat'), inp = $('aicIn');
+    function down() { setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30); }
+    down();
+    $('aicBack').onclick = function () { go('today'); };
+    if ($('aicClear')) $('aicClear').onclick = function () { if (confirmBox('Clear this chat from your phone?')) { lsSet(aicKey('h'), []); render(); } };
+    function wireSug(root) { root.querySelectorAll('[data-aicsend]').forEach(function (b) { b.onclick = function () { ev('tracker_aicoach_suggestion_sent'); window.open('https://wa.me/' + coach.wa + '?text=' + encodeURIComponent('Hi ' + coach.name + ', my AI Coach suggested this change to my plan. Can you approve it?\n\n' + b.dataset.aicsend), '_blank', 'noopener'); }; }); }
+    wireSug(chat);
+    inp.oninput = function () { inp.style.height = 'auto'; inp.style.height = Math.min(140, inp.scrollHeight) + 'px'; };
+    inp.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); $('aicForm').requestSubmit(); } };
+    v.querySelectorAll('[data-aicq]').forEach(function (b) { b.onclick = function () { inp.value = b.dataset.aicq; $('aicForm').requestSubmit(); }; });
+    var busy = false;
+    $('aicForm').onsubmit = async function (e) {
+      e.preventDefault(); var q = inp.value.trim(); if (!q || busy) return;
+      if (aicUsed() >= AIC_MAX) { toast('That\'s today\'s ' + AIC_MAX + ' messages. Message ' + coach.name + ' on WhatsApp, or ask again tomorrow.'); return; }
+      busy = true; $('aicSend').disabled = true; inp.value = ''; inp.style.height = '';
+      var hist2 = aicHist().concat([{ role: 'user', text: q }]); lsSet(aicKey('h'), hist2.slice(-40));
+      $('aicTyping').insertAdjacentHTML('beforebegin', aicBubble({ role: 'user', text: q })); $('aicTyping').hidden = false; down();
+      var ans;
+      try {
+        var ses = await sb.auth.getSession(), tok = ses.data && ses.data.session && ses.data.session.access_token;
+        var r = await fetch('/api/coach-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ messages: hist2.slice(-12).map(function (m) { return { role: m.role, text: m.text }; }), context: aicContext(coach.name), today: today() }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (r.ok && j.reply) { ans = { role: 'ai', text: j.reply, suggestion: j.suggestion || '', urgent: !!j.urgent }; lsSet(aicKey('n'), { d: today(), n: aicUsed() + 1 }); ev('tracker_aicoach_message', { urgent: !!j.urgent, sug: !!j.suggestion }); }
+        else ans = { role: 'ai', text: r.status === 429 ? 'I\'m a bit busy right now. Try again in a minute, or message ' + coach.name + ' on WhatsApp.' : 'Sorry, I couldn\'t answer just now. Please try again, or message ' + coach.name + ' on WhatsApp.', err: true };
+      } catch (er) { ans = { role: 'ai', text: 'No connection. Check your internet and try again.', err: true }; }
+      if (!ans.err) lsSet(aicKey('h'), aicHist().concat([ans]).slice(-40));
+      if (S.tab !== 'coach' || !$('aicTyping')) { busy = false; return; }
+      $('aicTyping').hidden = true; $('aicTyping').insertAdjacentHTML('beforebegin', aicBubble(ans)); wireSug(chat);
+      v.querySelector('.aic-foot').firstChild.textContent = Math.max(0, AIC_MAX - aicUsed()) + ' of ' + AIC_MAX + ' messages left today';
+      busy = false; $('aicSend').disabled = false; down();
+    };
   }
 
   // ---------- TODAY ----------
@@ -651,6 +746,7 @@
     if ($('resumeW')) $('resumeW').onclick = function () { S.overview = false; render(); window.scrollTo(0, 0); };
     if ($('discardW')) $('discardW').onclick = function () { if (!confirmBox('Discard this unfinished workout?')) return; stopRest(); S.draft = null; saveDraft(); toast('Workout discarded'); render(); };
     if ($('goBody')) $('goBody').onclick = function () { S.tab = 'body'; render(); };
+    if ($('openAic')) $('openAic').onclick = function () { go('coach'); };
     if ($('addProgress')) $('addProgress').onclick = function () { go('progress'); setTimeout(function () { var el = $('ppAdd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); };
     if ($('nxVoiceGo')) wireNxVoice();
     if ($('nxUndo')) $('nxUndo').onclick = nxUndo;
