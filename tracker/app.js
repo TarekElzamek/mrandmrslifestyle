@@ -29,7 +29,8 @@
       coaches: b.coaches || 'Tarek or Chloe', site: b.site || 'https://www.mrandmrslifestyle.com/workout-tracker.html',
       siteShort: b.siteShort || 'mrandmrslifestyle.com/workout-tracker.html', ls: b.ls || 'mm_', videos: b.videos !== false,
       waitingCopy: b.waitingCopy || null, coachName: b.coachName || null, bookUrl: b.bookUrl || null, noProgCopy: b.noProgCopy || null, journey: !!b.journey,
-      c: { acc: c.acc || '#3b82f6', acc2: c.acc2 || '#818cf8', acc3: c.acc3 || '#6366f1', line2: c.line2 || '#34d399', ink: c.ink || '#ffffff', tip: c.tip || '#0f1624', tick: c.tick || '#94a3b8', legend: c.legend || '#cbd5e1', grid: c.grid || 'rgba(148,163,184,.1)', bar: c.bar || 'rgba(59,130,246,.45)' }
+      c: (function () { var cs = getComputedStyle(document.documentElement), A = (cs.getPropertyValue('--acc') || '').trim() || '#D4FF3A', R = (cs.getPropertyValue('--acc-rgb') || '').trim() || '212,255,58';
+        return { acc: c.acc || A, acc2: c.acc2 || 'rgba(' + R + ',.6)', acc3: c.acc3 || A, line2: c.line2 || '#7dd3fc', ink: c.ink || '#ffffff', tip: c.tip || '#0B0F14', tick: c.tick || '#9AA4B2', legend: c.legend || '#cbd5e1', grid: c.grid || 'rgba(255,255,255,.05)', bar: c.bar || 'rgba(' + R + ',.45)' }; })()
     };
   })(window.TK_BRAND);
   function scoped(q) { return BR.studio ? q.eq('studio', BR.studio) : q; }
