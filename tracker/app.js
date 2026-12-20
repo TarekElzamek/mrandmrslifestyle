@@ -29,7 +29,7 @@
       coaches: b.coaches || 'Tarek or Chloe', site: b.site || 'https://www.mrandmrslifestyle.com/workout-tracker.html',
       siteShort: b.siteShort || 'mrandmrslifestyle.com/workout-tracker.html', ls: b.ls || 'mm_', videos: b.videos !== false,
       waitingCopy: b.waitingCopy || null, coachName: b.coachName || null, bookUrl: b.bookUrl || null, noProgCopy: b.noProgCopy || null, journey: !!b.journey,
-      c: { acc: c.acc || '#C9A84C', acc2: c.acc2 || '#E8D08A', acc3: c.acc3 || '#b8943d', line2: c.line2 || '#8fb7e8', ink: c.ink || '#ffffff', tip: c.tip || '#111', tick: c.tick || '#9a9488', legend: c.legend || '#cfc8bb', grid: c.grid || 'rgba(255,255,255,.05)', bar: c.bar || 'rgba(201,168,76,.45)' }
+      c: { acc: c.acc || '#3b82f6', acc2: c.acc2 || '#818cf8', acc3: c.acc3 || '#6366f1', line2: c.line2 || '#34d399', ink: c.ink || '#ffffff', tip: c.tip || '#0f1624', tick: c.tick || '#94a3b8', legend: c.legend || '#cbd5e1', grid: c.grid || 'rgba(148,163,184,.1)', bar: c.bar || 'rgba(59,130,246,.45)' }
     };
   })(window.TK_BRAND);
   function scoped(q) { return BR.studio ? q.eq('studio', BR.studio) : q; }
