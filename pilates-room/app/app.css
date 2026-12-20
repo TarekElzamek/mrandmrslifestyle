@@ -987,8 +987,8 @@ input[type="date"]{min-width:0;max-width:100%}
 @media(min-width:600px){.nx-duo{min-height:300px}.nx-duo .nx-him{left:0;height:290px}.nx-duo .nx-her{right:0;height:300px}.nx-duo .nx-hello{max-width:300px;padding-top:50px}.nx-duo h1{font-size:2.2rem}.nx-duo .nx-quote{max-width:260px;font-size:.88rem}.nx-duo .nx-ring{width:280px}}
 
 /* Studio app: Chloe hero and icon tiles */
-.nx-chloe{width:min(46%,230px)!important;right:4px!important;top:-6px!important}
-body.nx .nx-hero .nx-ring{right:calc(min(46%,230px)*.08)}
+.nx-chloe{width:min(40%,210px)!important;right:8px!important;top:-2px!important}
+body.nx .nx-hero .nx-ring{right:calc(min(40%,210px)*.12);width:min(44%,220px)}
 .nx-hello h1 em{font-family:'Cinzel',Georgia,serif}
 .nx-tile-i{height:116px;background:#FFFDF9}
 .nx-tile-i::after{display:none}
@@ -997,3 +997,5 @@ body.nx .nx-hero .nx-ring{right:calc(min(46%,230px)*.08)}
 body.nx .tk-top .tk-who-btn .tk-ava{color:var(--gold)}
 .nx-tile-i>svg{top:14px;bottom:auto}
 .nx-tile-i .nx-tile-t b{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.nx .nx-hero:has(.nx-chloe){min-height:262px;margin-bottom:-40px}
+body.nx .nx-hero:has(.nx-chloe)~*{position:relative}
