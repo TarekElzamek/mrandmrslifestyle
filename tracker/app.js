@@ -29,8 +29,7 @@
       coaches: b.coaches || 'Tarek or Chloe', site: b.site || 'https://www.mrandmrslifestyle.com/workout-tracker.html',
       siteShort: b.siteShort || 'mrandmrslifestyle.com/workout-tracker.html', ls: b.ls || 'mm_', videos: b.videos !== false,
       waitingCopy: b.waitingCopy || null, coachName: b.coachName || null, bookUrl: b.bookUrl || null, noProgCopy: b.noProgCopy || null, journey: !!b.journey,
-      c: (function () { var cs = getComputedStyle(document.documentElement), A = (cs.getPropertyValue('--acc') || '').trim() || '#B9E44A', R = (cs.getPropertyValue('--acc-rgb') || '').trim() || '185,228,74';
-        return { acc: c.acc || A, acc2: c.acc2 || 'rgba(' + R + ',.6)', acc3: c.acc3 || A, line2: c.line2 || '#7dd3fc', ink: c.ink || '#ffffff', tip: c.tip || '#0B0F14', tick: c.tick || '#9AA4B2', legend: c.legend || '#cbd5e1', grid: c.grid || 'rgba(255,255,255,.05)', bar: c.bar || 'rgba(' + R + ',.45)' }; })()
+      c: { acc: c.acc || '#C9A84C', acc2: c.acc2 || '#E8D08A', acc3: c.acc3 || '#b8943d', line2: c.line2 || '#8fb7e8', ink: c.ink || '#ffffff', tip: c.tip || '#111', tick: c.tick || '#9a9488', legend: c.legend || '#cfc8bb', grid: c.grid || 'rgba(255,255,255,.05)', bar: c.bar || 'rgba(201,168,76,.45)' }
     };
   })(window.TK_BRAND);
   function scoped(q) { return BR.studio ? q.eq('studio', BR.studio) : q; }
@@ -378,9 +377,9 @@
     h += '<div class="td-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>';
     h += '<h1 class="td-hello">' + (viewingOther() ? esc(S.target.name || 'Client') + '\'s <em>training</em>' : hello + ', <em>' + esc(name || 'there') + '</em>') + '</h1>';
     if (BR.journey) h += '<div id="tdJourney"></div>';
-    h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b></span></button></div>' :
-      '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b></span></button>' +
-      '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b></span></button></div>';
+    h += BR.key === 'tpr' ? '<div class="td-quick one"><button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>' :
+      '<div class="td-quick"><button type="button" class="td-cardio" id="logCardio">' + ICON.camera + '<span><b>Log cardio</b><small>Photo or voice</small></span></button>' +
+      '<button type="button" class="td-cardio" id="logFood">' + ICON.food + '<span><b>Log food</b><small>Photo, voice or search</small></span></button></div>';
     h += balanceCard();
     h += todayFoodCard();
     if (prog && (prog.days || []).length) {
@@ -409,7 +408,7 @@
     if ($('resumeW')) $('resumeW').onclick = function () { S.overview = false; render(); window.scrollTo(0, 0); };
     if ($('discardW')) $('discardW').onclick = function () { if (!confirmBox('Discard this unfinished workout?')) return; stopRest(); S.draft = null; saveDraft(); toast('Workout discarded'); render(); };
     $('goBody').onclick = function () { S.tab = 'body'; render(); };
-    $('goFood').onclick = function () { go('food'); }; if ($('addFoodT')) $('addFoodT').onclick = function () { openAddFood(); }; if ($('snapFoodT')) $('snapFoodT').onclick = function () { openAddFood(null, null, 'photo'); };
+    $('goFood').onclick = function () { go('food'); }; $('addFoodT').onclick = function () { openAddFood(); }; if ($('snapFoodT')) $('snapFoodT').onclick = function () { openAddFood(null, null, 'photo'); };
   }
 
   // ---------- supersets / tri-sets / giant sets ----------
@@ -1348,7 +1347,7 @@
       var h = list.length ? '' : '<div class="tk-empty">No clients found.</div>';
       list.forEach(function (c) {
         var on = isOn(c);
-        h += '<div class="tk-row" style="padding:10px 0;border-bottom:1px solid var(--tk-line,rgba(255,255,255,.08))"><div style="flex:1;min-width:0"><b>' + esc(c.name || 'No name') + '</b><div class="tk-small" style="overflow:hidden;text-overflow:ellipsis">' + esc(c.email || '') + (on ? ' · <span style="color:var(--gold,#C9A84C)">Assigned</span>' : '') + '</div></div>' +
+        h += '<div class="tk-row" style="padding:10px 0;border-bottom:1px solid var(--tk-line,rgba(255,255,255,.08))"><div style="flex:1;min-width:0"><b>' + esc(c.name || 'No name') + '</b><div class="tk-small" style="overflow:hidden;text-overflow:ellipsis">' + esc(c.email || '') + (on ? ' · <span style="color:var(--tk-gold,#C9A84C)">Assigned</span>' : '') + '</div></div>' +
           '<button type="button" class="tk-btn sm' + (on ? ' plain' : '') + '" data-as="' + c.id + '">' + (on ? 'Unassign' : 'Assign') + '</button></div>';
       });
       $('aList').innerHTML = h;
@@ -2271,16 +2270,17 @@
   function balanceCard() {
     var d = today(), b = burnOn(d), eat = Math.round(fTot(d).kcal), other = viewingOther(), fn = esc((S.target.name || 'Client').split(' ')[0]);
     var goal = ((S.target && S.target.nutrition) || {}).goal || 'maintain';
-    var h = '<div class="tk-card bal-card"><div class="hb-head"><span class="tk-tag">' + (other ? fn + '\'s calories today' : 'Today\'s calories') + '</span><button type="button" class="tk-link bal-how" id="balHow" aria-label="How it works">?</button></div>';
+    var h = '<div class="tk-card bal-card"><div class="hb-head"><span class="tk-tag">' + (other ? fn + '\'s calories in vs out' : 'Calories in vs out') + ' · today</span><button type="button" class="tk-link" id="balHow">How it works</button></div>';
     if (b.total == null) return h + '<p class="tk-muted" style="margin-top:6px">' + (other ? 'Add ' + fn + '\'s weight or InBody scan in the Body tab to see calories burned.' : 'Add your weight or body scan in the Body tab to see the calories you burn each day.') + '</p></div>';
     var mx = Math.max(b.total, eat, 1), bal = b.total - eat, nAct = burnItems(d, b).length - 1, nFood = (S.food || []).filter(function (x) { return x.date === d; }).length;
-    h += '<button type="button" class="bal-row bal-tap" id="balBurn" aria-label="Burned ' + nf(b.total) + ' kcal. See what is included"><span class="bal-top"><span>' + ICON.bolt + 'Burned</span><b>' + nf(b.total) + ' <small>kcal</small><i aria-hidden="true">›</i></b></span><span class="bal-bar burn"><i style="width:' + Math.round(b.total / mx * 100) + '%"></i></span></button>';
-    h += '<button type="button" class="bal-row bal-tap" id="balEat" aria-label="Eaten ' + nf(eat) + ' kcal. See your food"><span class="bal-top"><span>' + ICON.food + 'Eaten</span><b>' + nf(eat) + ' <small>kcal</small><i aria-hidden="true">›</i></b></span><span class="bal-bar eat"><i style="width:' + Math.round(eat / mx * 100) + '%"></i></span>' + (nFood ? '' : '<span class="bal-parts">Nothing logged yet</span>') + '</button>';
+    h += '<button type="button" class="bal-row bal-tap" id="balBurn" aria-label="Burned ' + nf(b.total) + ' kcal. See what is included"><span class="bal-top"><span>' + ICON.bolt + 'Burned</span><b>' + nf(b.total) + ' <small>kcal</small><i aria-hidden="true">›</i></b></span><span class="bal-bar burn"><i style="width:' + Math.round(b.total / mx * 100) + '%"></i></span><span class="bal-parts">Resting ' + nf(b.rest || 0) + ' + activity ' + nf(Math.max(0, b.total - (b.rest || 0))) + (nAct > 0 ? ' · ' + nAct + (nAct === 1 ? ' item' : ' items') : '') + '</span></button>';
+    h += '<button type="button" class="bal-row bal-tap" id="balEat" aria-label="Eaten ' + nf(eat) + ' kcal. See your food"><span class="bal-top"><span>' + ICON.food + 'Eaten</span><b>' + nf(eat) + ' <small>kcal</small><i aria-hidden="true">›</i></b></span><span class="bal-bar eat"><i style="width:' + Math.round(eat / mx * 100) + '%"></i></span><span class="bal-parts">' + (nFood ? nFood + (nFood === 1 ? ' food logged' : ' foods logged') : (other ? 'No food logged yet today' : 'Nothing logged yet · tap Log food above')) + '</span></button>';
     if (eat) {
       var good = goal === 'gain' ? bal < 0 : goal === 'maintain' ? Math.abs(bal) <= 250 : bal > 0;
-      var msg = bal > 0 ? nf(bal) + ' kcal deficit' : bal < 0 ? nf(-bal) + ' kcal surplus' : 'Burned and eaten are equal';
-      var sub = bal > 0 ? 'You\'re burning more than you eat' : bal < 0 ? 'You\'re eating more than you burn' : 'Weight stays the same';
-      h += '<div class="bal-res ' + (good ? 'good' : 'warn') + '"><b>' + msg + '</b><span>' + sub + '</span></div>';
+      var msg = bal > 0 ? nf(bal) + ' kcal more burned than eaten' : bal < 0 ? nf(-bal) + ' kcal more eaten than burned' : 'Burned and eaten are equal';
+      var sub = bal > 0 ? 'Calorie deficit · this is what makes you lose weight' : bal < 0 ? 'Calorie surplus · this leads to weight gain' : 'Weight stays the same';
+      if (goal === 'gain' && bal < 0) sub = 'Calorie surplus · this is what builds weight and muscle';
+      h += '<div class="bal-res ' + (good ? 'good' : 'warn') + '"><b>' + msg + '</b><span>' + sub + '. The day isn\'t over: keep logging.</span></div>';
     }
     // recent days with food logged: the real progress signal
     var days = hLastDays(8).slice(0, 7), past = days.map(function (x) { var t = fTot(x).kcal, bb = burnOn(x); return t > 0 && bb.total ? { d: x, bal: bb.total - Math.round(t) } : null; }).filter(Boolean);
@@ -2289,7 +2289,7 @@
       h += '<div class="bal-past">' + (y ? '<div><span>Yesterday</span><b class="' + (y.bal >= 0 ? 'dn' : 'up') + '">' + nf(Math.abs(y.bal)) + ' kcal <small>' + (y.bal >= 0 ? 'deficit' : 'surplus') + '</small></b></div>' : '') +
         '<div><span>7-day average</span><b class="' + (av >= 0 ? 'dn' : 'up') + '">' + nf(Math.abs(av)) + ' kcal <small>' + (av >= 0 ? 'deficit' : 'surplus') + ' a day</small></b></div>' +
         '<div><span>Weight pace</span><b class="' + (av >= 0 ? 'dn' : 'up') + '">' + (Math.abs(kgw) < 0.05 ? 'steady' : (av >= 0 ? '−' : '+') + Math.abs(kgw) + ' kg/week') + '</b></div></div>' +
-        '';
+        '<p class="tk-small bal-note">Based on ' + past.length + (past.length === 1 ? ' day' : ' days') + ' with food logged. Weight also moves with water, so look at the trend over a few weeks.</p>';
     }
     return h + '</div>';
   }
@@ -2425,12 +2425,12 @@
     var t = fTot(today()), plan = nutPlan(), goal = plan.missing ? null : plan;
     var left = goal ? goal.kcal - Math.round(t.kcal) : null, frac = goal ? Math.min(1, t.kcal / goal.kcal) : 0, C = 339.3;
     function mini(label, v, g, cls) { var p = g ? Math.min(100, Math.round(v / g * 100)) : 0; return '<div><div class="fd-mini-top"><span>' + label + '</span><span><b>' + Math.round(v) + '</b>' + (g ? ' / ' + Math.round(g) + ' g' : ' g') + '</span></div><div class="fd-mini ' + cls + (g && v > g * 1.1 ? ' over' : '') + '"><i style="width:' + p + '%"></i></div></div>'; }
-    var ring = '<div class="fd-ring"><svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="' + nf(t.kcal) + (goal ? ' of ' + nf(goal.kcal) : '') + ' kcal eaten"><defs><linearGradient id="fdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--gold-2,#F0D78C)"></stop><stop offset="1" style="stop-color:var(--gold-3,#B8923A)"></stop></linearGradient></defs><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"></circle>' +
+    var ring = '<div class="fd-ring"><svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="' + nf(t.kcal) + (goal ? ' of ' + nf(goal.kcal) : '') + ' kcal eaten"><defs><linearGradient id="fdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0D78C"></stop><stop offset="1" stop-color="#B8923A"></stop></linearGradient></defs><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"></circle>' +
       (frac > 0 ? '<circle cx="64" cy="64" r="54" fill="none" stroke="' + (left != null && left < 0 ? '#e06c5f' : 'url(#fdg)') + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + Math.max(1, Math.round(frac * C)) + ' ' + C + '" transform="rotate(-90 64 64)"></circle>' : '') + '</svg>' +
       '<div class="fd-ring-mid' + (left != null && left < 0 ? ' over' : '') + '"><b>' + (goal ? nf(Math.abs(left)) : nf(t.kcal)) + '</b><span>' + (goal ? (left >= 0 ? 'kcal left' : 'kcal over') : 'kcal eaten') + '</span></div></div>';
     var side = '<div class="fd-ring-side"><div class="fd-eaten">' + (goal ? nf(t.kcal) + ' eaten · goal ' + nf(goal.kcal) : 'Log a body scan to get your daily target') + '</div>' + mini('Protein', t.p, goal && goal.protein, 'p') + mini('Carbs', t.c, goal && goal.carbs, 'c') + mini('Fat', t.f, goal && goal.fat, 'f') + '</div>';
     return '<div class="tk-card fd-card fd-ring-card"><div class="hb-head"><span class="tk-tag">' + who + '</span><button type="button" class="tk-btn sm plain" id="goFood">' + (viewingOther() ? 'Food history' : 'Food log') + '</button></div><div class="fd-ring-row">' + ring + side + '</div>' +
-      '</div>';
+      '<div class="fd-acts"><button type="button" class="tk-btn" id="addFoodT">' + ICON.plus + 'Add food</button><button type="button" class="tk-btn ghost" id="snapFoodT">' + ICON.camera + 'Snap a meal</button></div></div>';
   }
   function renderFood() {
     var v = $('view'); if (!S.fDay || S.fDay > today()) S.fDay = today();
