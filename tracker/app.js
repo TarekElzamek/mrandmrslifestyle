@@ -295,7 +295,7 @@
     if (S.draft && COACH_TABS.indexOf(S.tab) < 0) S.tab = 'today';
     if (S.openTab) { S.tab = S.openTab; S.openTab = null; }
     render();
-    if (!viewingOther() && !isCoach()) setTimeout(maybeOnboardWatch, 700);
+    // Apple Watch welcome screen removed (not needed): if (!viewingOther() && !isCoach()) setTimeout(maybeOnboardWatch, 700);
     // home-screen shortcut: open "Log cardio" straight away
     if (new URLSearchParams(location.search).get('log') === 'cardio' && !viewingOther()) { history.replaceState(null, '', location.pathname + location.hash); S.tab = 'today'; render(); setTimeout(openQuickCardio, 200); }
     // back from Whoop sign-in
