@@ -1041,7 +1041,6 @@ button.nx-tick.on{background:radial-gradient(circle,#7fd3a5 0 14px,transparent 1
 .pp-rng:focus-visible{opacity:1}
 .pp-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;text-align:center;font-size:.82rem;color:var(--muted)}
 .pp-dates b{display:block;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.nx-attach #nxPhotoOut:empty{display:none}
 .nx-att-row{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
 .nx-att-th{flex:0 0 56px;width:56px;height:56px;border-radius:10px;object-fit:cover;border:1px solid rgba(226,184,92,.35)}
 .nx-att-msg{flex:1;min-width:0}
@@ -1049,7 +1048,14 @@ button.nx-tick.on{background:radial-gradient(circle,#7fd3a5 0 14px,transparent 1
 .nx-att-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .nx-att-pick .tk-btn{display:inline-flex;align-items:center;gap:6px}
 .nx-att-pick svg{width:16px;height:16px}
-.nx-type{display:flex;gap:8px;margin-top:10px}
-.nx-type[hidden]{display:none}
-.nx-type .tk-input{flex:1;min-width:0;margin:0;font-size:16px}
-.nx-type .tk-btn{flex:0 0 auto}
+.nx-log-h b{display:block;font-size:.9rem;font-weight:600;color:#F2EEE6}
+.nx-log-h small{display:block;font-size:.7rem;color:#CFC8BA;margin-top:3px;line-height:1.35}
+.nx-comp{display:flex;align-items:center;gap:8px;margin-top:10px}
+.nx-comp[hidden]{display:none}
+.nx-cin{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid #2E2A22;background:#0E0D0B;color:#F2EEE6;font:400 16px Inter,system-ui,sans-serif;padding:0 16px;outline:none}
+.nx-cin::placeholder{color:#8C857A}
+.nx-cin:focus{border-color:rgba(226,184,92,.6)}
+.nx-ci{flex:0 0 48px;width:48px;height:48px;border-radius:50%;border:1px solid #2E2A22;background:#0E0D0B;color:#E2B85C;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.nx-ci[hidden]{display:none}
+.nx-ci svg{width:21px;height:21px}
+.nx-cgo{border:0;background:linear-gradient(135deg,#F3D68A,#D9AE57 55%,#B8892F);color:#0B0B0B;box-shadow:0 4px 14px rgba(226,184,92,.25)}
