@@ -390,6 +390,7 @@
     wheat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 22V6M12 10c-3 0-4-2-4-4 3 0 4 2 4 4zM12 10c3 0 4-2 4-4-3 0-4 2-4 4zM12 15c-3 0-4-2-4-4 3 0 4 2 4 4zM12 15c3 0 4-2 4-4-3 0-4 2-4 4zM12 6V2"/></svg>',
     drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h1M12 14h1M16 14h1M8 17h1M12 17h1"/></svg>',
+    clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg>',
     go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8l4 4-4 4"/></svg>'
   };
   function isCardioW(w) { var ex = w.exercises || []; return ex.length > 0 && ex.every(function (e) { return (e.type || typeOf(e.name)) === 'c'; }); }
@@ -409,6 +410,7 @@
       '<h1>' + (other ? esc(S.target.name || 'Client') + '\'s<br><em>training</em>' : hello + ',<br><em>' + esc(name || 'there') + '</em>') + '</h1>' +
       '<p class="nx-quote">Stay consistent. Progress takes discipline, not perfection.</p></div></section>';
     if (!other) h += '<div class="nx-voice" id="nxVoice"><button type="button" class="nx-voice-go" id="nxVoiceGo"><span class="nx-mic">' + ICON.mic + '</span><span><b>Tell us what you ate or your cardio</b><small>e.g. "200 g chicken and rice" or "30 minutes on the treadmill"</small></span></button><div id="nxVr" hidden></div><div id="nxVoiceOut">' + (S.vq || '') + '</div></div>';
+    if (!other) h += '<div class="nx-voice nx-attach" id="nxPhoto"><button type="button" class="nx-voice-go" id="nxPhotoGo"><span class="nx-mic">' + NXI.clip + '</span><span><b>Attach a photo of your food, cardio or body scan</b><small>Your meal, the machine or watch screen, or your InBody sheet. We\'ll work out the numbers.</small></span></button><input type="file" id="nxPhotoFile" accept="image/*" class="sr" tabindex="-1" aria-hidden="true"><div id="nxPhotoOut">' + (S.pq || '') + '</div></div>';
     if (BR.journey) h += '<div id="tdJourney"></div>';
     h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>';
     // calories in vs out
@@ -488,6 +490,105 @@
     S.vq = ''; toast('Removed'); render();
   }
 
+
+  // One photo on the home page: a meal, a cardio machine / watch screen or a body scan sheet is recognised and
+  // added straight away (with Undo). The photo is kept with the entry so the coach can see it.
+  var NXP = { undo: null, file: null, url: null };
+  var NXP_MACHINE = { treadmill: 'Treadmill Run', bike: 'Stationary Bike', 'cross trainer': 'Elliptical', rower: 'Rowing Machine', stairs: 'Stairmaster' };
+  function wireNxPhoto() {
+    var inp = $('nxPhotoFile');
+    $('nxPhotoGo').onclick = function () { inp.value = ''; inp.click(); };
+    inp.onchange = function () { var f = this.files[0]; if (f) nxPhotoSend(f); };
+  }
+  function nxpThumb() { return NXP.url ? '<img class="nx-att-th" src="' + NXP.url + '" alt="Your photo">' : ''; }
+  function nxpSay(html) { var o = $('nxPhotoOut'); if (o) o.innerHTML = '<div class="nx-att-row">' + nxpThumb() + '<div class="nx-att-msg">' + html + '</div></div>'; }
+  function nxpBusy(t) { nxpSay('<div class="ai-status" role="status"><span class="ai-spin" aria-hidden="true"></span> ' + t + '</div>'); }
+  function nxpAsk(msg) {
+    nxpSay('<div class="ai-status" role="status">' + msg + '</div><div class="nx-att-pick" role="group" aria-label="What is this photo?"><button type="button" class="tk-btn sm ghost" data-nxpf="food">' + NXI.fork + 'My food</button><button type="button" class="tk-btn sm ghost" data-nxpf="cardio">' + NXI.run + 'Cardio</button><button type="button" class="tk-btn sm ghost" data-nxpf="scan">' + ICON.body + 'Body scan</button></div>');
+    document.querySelectorAll('[data-nxpf]').forEach(function (b) { b.onclick = function () { if (NXP.file) nxPhotoSend(NXP.file, b.dataset.nxpf); }; });
+  }
+  async function nxpKeep(file, folder) { try { return await uploadPhoto(file, folder); } catch (e) { return null; } }
+  async function nxPhotoSend(file, force) {
+    if (NXP.file !== file) { if (NXP.url) URL.revokeObjectURL(NXP.url); NXP.file = file; NXP.url = URL.createObjectURL(file); }
+    S.pq = ''; NXP.undo = null;
+    nxpBusy('Reading your photo… this usually takes 5 to 20 seconds.');
+    var type = force, items = [], c = null, note = '', d = today();
+    try {
+      if (force !== 'scan') {
+        var data = await photoData(file, 1280, 0.82);
+        var j = await voiceRead(force === 'food' ? 'photo' : force === 'cardio' ? 'cardio' : 'photo_any', { image: data }, function () { nxpBusy('Still working on it… one moment.'); });
+        if (!force) { type = j.type; items = j.items || []; c = j.cardio; }
+        else if (force === 'food') items = j.is_food ? j.items || [] : [];
+        else c = j.is_cardio ? j : null;
+        note = j.note || '';
+      }
+    } catch (e) { return nxpSay('<div class="ai-status" role="status">' + (e.status === 413 ? 'That photo is too large. Please try a smaller one.' : 'The reader is busy right now. Please try again in a moment.') + '</div>'); }
+    if (type === 'food' && !items.length) return nxpAsk('We couldn\'t see any food in this photo. If it is something else, tell us what it is:');
+    if (type === 'cardio' && !c) return nxpAsk('We couldn\'t read the workout numbers from this screen. Try a sharper, straight-on photo, or tell us what it is:');
+    if (type !== 'food' && type !== 'cardio' && type !== 'scan') return nxpAsk('We\'re not sure what this photo shows. What is it?');
+    var added = [], undo = { food: [], workout: null, body: null, photo: null };
+    if (type === 'food') {
+      nxpBusy('Adding your meal…');
+      var path = await nxpKeep(file, 'meals'); undo.photo = path;
+      var rows = items.map(function (it) { return { user_id: S.target.id, date: d, meal: mealNow(), source: 'ai', name: it.name.slice(0, 80), amount: (it.grams ? it.grams + ' g' : 'portion') + ' (photo)', kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, photo_path: path || null }; });
+      var r = await sb.from('food_logs').insert(rows).select();
+      if (r.error) return nxpSay('<div class="ai-status" role="status">Could not save your food: ' + esc(r.error.message) + '</div>');
+      S.food = (S.food || []).concat(r.data || []); undo.food = (r.data || []).map(function (x) { return x.id; });
+      items.forEach(function (it) { added.push(esc(it.name) + (it.grams ? ' · ' + it.grams + ' g' : '') + ' · ' + nf(it.kcal) + ' kcal'); });
+      ev('tracker_home_photo_food', { n: rows.length });
+    } else if (type === 'cardio') {
+      nxpBusy('Adding your cardio…');
+      var cpath = await nxpKeep(file, 'cardio'); undo.photo = cpath;
+      var machine = NXP_MACHINE[c.machine] || 'Treadmill Run', label = (QC_MACHINES.filter(function (q) { return q[0] === machine; })[0] || [0, machine])[1];
+      var set = { w: c.km > 0 ? c.km : null, r: c.minutes > 0 ? c.minutes : null }; if (c.kcal > 0) set.k = Math.round(c.kcal);
+      var info = EXMAP[machine] || {}, ex = { name: machine, cat: info.cat || 'Cardio', type: 'c', sets: [set] }; if (cpath) ex.photo = cpath;
+      var row = { user_id: S.target.id, date: d, title: 'Cardio · ' + label, program_id: null, exercises: [ex], duration_min: c.minutes > 0 ? Math.max(1, Math.round(c.minutes)) : null, notes: null };
+      var est = kcalEstimate(row); if (est != null) { row.kcal = est; row.kcal_source = 'est'; }
+      var w = await sb.from('workouts').insert(row).select().single();
+      if (w.error) return nxpSay('<div class="ai-status" role="status">Could not save your cardio: ' + esc(w.error.message) + '</div>');
+      S.workouts.unshift(w.data); S.workouts.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); undo.workout = w.data.id;
+      var bits = [set.r ? set.r + ' min' : '', set.w ? set.w + ' km' : '', set.k ? set.k + ' kcal' : ''].filter(Boolean);
+      added.push(esc(label) + bits.map(function (x) { return ' · ' + x; }).join(''));
+      notifyCoach('finished', row.title, bits.concat(cpath ? ['photo attached'] : []).join(' · ')); ev('tracker_home_photo_cardio');
+    } else {
+      nxpBusy('Reading your body scan… this can take up to 30 seconds.');
+      var sj;
+      try {
+        var big = await photoData(file, 2000, 0.85);
+        for (var att = 0; att < 2; att++) {
+          var ses = await sb.auth.getSession(), tok = ses.data && ses.data.session && ses.data.session.access_token;
+          var sr = await fetch('/api/read-inbody', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ image: big }) });
+          sj = await sr.json().catch(function () { return {}; });
+          if (sr.ok || [400, 401, 403, 413].includes(sr.status)) break;
+          await new Promise(function (ok) { setTimeout(ok, 2500); });
+        }
+        if (!sr.ok) throw new Error('failed');
+      } catch (e) { return nxpSay('<div class="ai-status" role="status">The reader is busy right now. Please try again in a moment.</div>'); }
+      var vals = sj.values || {}, keys = Object.keys(vals);
+      if (!sj.is_inbody || !keys.length) return nxpAsk('We couldn\'t read the numbers on this scan. Try a sharper, straight-on photo of the sheet, or tell us what it is:');
+      var bdate = sj.date || d, bpath = null;
+      try { var blob = await compress(file); bpath = S.target.id + '/scans/' + bdate + '-' + Date.now() + '.jpg'; var up = await sb.storage.from('progress-photos').upload(bpath, blob, { contentType: 'image/jpeg' }); if (up.error) bpath = null; } catch (e) { bpath = null; }
+      undo.photo = bpath;
+      var brow = Object.assign({ user_id: S.target.id, date: bdate, notes: null, photo_path: bpath }, vals);
+      var br = await sb.from('body_logs').insert(brow).select().single();
+      if (br.error) return nxpSay('<div class="ai-status" role="status">Could not save your scan: ' + esc(br.error.message) + '</div>');
+      S.body = S.body || []; S.body.push(br.data); S.body.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); undo.body = br.data.id;
+      MEAS.forEach(function (m) { if (vals[m[0]] != null) added.push(esc(m[1]) + ': ' + vals[m[0]] + (m[2] ? (m[2] === '%' || m[2] === '/100' ? '' : ' ') + m[2] : '')); });
+      if (sj.date && sj.date !== d) note = 'Saved under the scan date, ' + fmtDay(sj.date, { day: 'numeric', month: 'short', year: 'numeric' }) + '.';
+      ev('tracker_home_photo_scan', { fields: keys.length });
+    }
+    NXP.undo = undo;
+    S.pq = '<div class="nx-voice-done"><b>✓ ' + (type === 'scan' ? 'Body scan saved' : 'Added to today') + '</b><ul>' + added.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' + (note ? '<p class="tk-small">' + esc(note) + '</p>' : '') + '<button type="button" class="tk-link" id="nxpUndo">Undo</button></div>';
+    toast(type === 'scan' ? 'Body scan saved' : 'Added. Great work!', true); render();
+  }
+  async function nxpUndoDo() {
+    var u = NXP.undo; if (!u) return; NXP.undo = null;
+    if (u.food.length) { await sb.from('food_logs').delete().in('id', u.food); S.food = (S.food || []).filter(function (x) { return u.food.indexOf(x.id) < 0; }); }
+    if (u.workout) { await sb.from('workouts').delete().eq('id', u.workout); S.workouts = S.workouts.filter(function (x) { return x.id !== u.workout; }); }
+    if (u.body) { await sb.from('body_logs').delete().eq('id', u.body); S.body = (S.body || []).filter(function (x) { return x.id !== u.body; }); }
+    if (u.photo) sb.storage.from('progress-photos').remove([u.photo]).catch(function () {});
+    S.pq = ''; toast('Removed'); render();
+  }
 
   // Today: only the next session of the programme, or recovery on a rest day.
   function nxNextDay(prog) {
@@ -654,6 +755,8 @@
     if ($('addProgress')) $('addProgress').onclick = function () { go('progress'); setTimeout(function () { var el = $('ppAdd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); };
     if ($('nxVoiceGo')) wireNxVoice();
     if ($('nxUndo')) $('nxUndo').onclick = nxUndo;
+    if ($('nxPhotoGo')) wireNxPhoto();
+    if ($('nxpUndo')) $('nxpUndo').onclick = nxpUndoDo;
     if ($('calMore')) $('calMore').onclick = function () { go('food'); };
     v.querySelectorAll('[data-nxgo]').forEach(function (b) { b.onclick = function () { go(b.dataset.nxgo); }; });
     if ($('goFood')) $('goFood').onclick = function () { go('food'); }; if ($('addFoodT')) $('addFoodT').onclick = function () { openAddFood(); }; if ($('snapFoodT')) $('snapFoodT').onclick = function () { openAddFood(null, null, 'photo'); };

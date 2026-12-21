@@ -92,6 +92,20 @@ Reply with ONLY this JSON object:
 Elliptical is "cross trainer", stair master is "stairs", spin or cycling is "bike", running outside is "outdoor run". Convert hours to minutes and miles to km.
 Numbers only, no units. Leave "foods" empty if they don't mention food, and "cardio" null if they don't describe cardio.`;
 
+// One photo from the home page: work out whether it is a meal, a cardio summary or a body scan sheet.
+// Meals and cardio are read here in the same call; a body scan is read by /api/read-inbody afterwards.
+const PHOTO_ANY_PROMPT = `A fitness client in Dubai has attached this photo to their tracker app. Decide what it shows:
+"food": a meal, snack or drink (any cuisine; expect Arabic, Emirati, Indian, Asian and international dishes and typical UAE portions).
+"cardio": a gym cardio machine's screen (treadmill, bike, cross trainer, rower, stair climber, ski erg) or a watch/app summary of a cardio workout.
+"scan": a body composition analyser result sheet or app screen (InBody, Tanita, Evolt, Medi-Ana or similar).
+"other": anything else.
+Reply with ONLY this JSON object:
+{"type": "food", "cardio", "scan" or "other",
+ "items": for food only, [{"name": short English name, "grams": your best estimate of the weight shown (ml for drinks), "kcal": number, "protein": grams, "carbs": grams, "fat": grams}], count visible sauces, oil, dressings and bread, otherwise [],
+ "cardio": for cardio only, {"machine": one of "treadmill", "bike", "cross trainer", "rower", "stairs", "other", "minutes": total duration as a decimal (24:46 is 24.77), "km": total distance in km or null, "kcal": total calories or null, "avg_hr": average heart rate or null}, read the WORKOUT TOTALS not live speed or level; otherwise null,
+ "note": one short sentence about anything uncertain, or ""}
+Numbers only, no units. For a scan, just return {"type": "scan"} (the numbers are read separately).`;
+
 // One call to Gemini with "thinking" switched off (reading numbers off a sheet doesn't need it) and a time limit.
 // img is the base64 photo or voice note (mime says which); with no img, only the prompt is sent (typed words).
 async function gemini(model, key, img, ms, prompt, mime) {
@@ -171,7 +185,7 @@ module.exports = async (req, res) => {
   try {
     const first = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     const tried = [first];
-    let prompt = body.kind === 'cardio' ? CARDIO_PROMPT : body.kind === 'voice_cardio' ? VOICE_CARDIO_PROMPT : body.kind === 'voice_food' ? VOICE_FOOD_PROMPT : body.kind === 'voice_any' ? VOICE_ANY_PROMPT : PROMPT;
+    let prompt = body.kind === 'photo_any' ? PHOTO_ANY_PROMPT : body.kind === 'cardio' ? CARDIO_PROMPT : body.kind === 'voice_cardio' ? VOICE_CARDIO_PROMPT : body.kind === 'voice_food' ? VOICE_FOOD_PROMPT : body.kind === 'voice_any' ? VOICE_ANY_PROMPT : PROMPT;
     if (typed) prompt += '\n\nThe client typed this instead of recording it: "' + typed.replace(/"/g, "'") + '"';
     let { status, ok, j } = await gemini(first, key, img, Math.min(20000, left()), prompt, mime); used = first;
     // Busy or slow for a moment: try the same model once more before switching
@@ -222,6 +236,11 @@ module.exports = async (req, res) => {
     ['protein', 'carbs', 'fat'].forEach(k => { if (o[k] != null) o[k] = Math.round(o[k] * 10) / 10; });
     return o;
   }).filter(o => o.name && o.kcal != null);
+  if (body.kind === 'photo_any') {
+    const type = ['food', 'cardio', 'scan'].includes(data.type) ? data.type : 'other';
+    const items = type === 'food' ? cleanItems(data.items) : [], cardio = type === 'cardio' && data.cardio && typeof data.cardio === 'object' ? cleanCardio(data.cardio) : null;
+    return send(res, 200, { type, items, cardio, note: String(data.note || '').slice(0, 200), model: used, secs: Math.round((Date.now() - started) / 1000) });
+  }
   if (body.kind === 'voice_any') {
     const items = cleanItems(data.foods), cardio = data.cardio && typeof data.cardio === 'object' ? cleanCardio(data.cardio) : null;
     return send(res, 200, { heard, items, cardio, note: String(data.note || '').slice(0, 200), model: used, secs: Math.round((Date.now() - started) / 1000) });

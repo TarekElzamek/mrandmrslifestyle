@@ -1041,3 +1041,11 @@ button.nx-tick.on{background:radial-gradient(circle,#7fd3a5 0 14px,transparent 1
 .pp-rng:focus-visible{opacity:1}
 .pp-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;text-align:center;font-size:.82rem;color:var(--muted)}
 .pp-dates b{display:block;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.nx-attach #nxPhotoOut:empty{display:none}
+.nx-att-row{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.nx-att-th{flex:0 0 56px;width:56px;height:56px;border-radius:10px;object-fit:cover;border:1px solid rgba(226,184,92,.35)}
+.nx-att-msg{flex:1;min-width:0}
+.nx-att-msg .ai-status{margin-top:0}
+.nx-att-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nx-att-pick .tk-btn{display:inline-flex;align-items:center;gap:6px}
+.nx-att-pick svg{width:16px;height:16px}
