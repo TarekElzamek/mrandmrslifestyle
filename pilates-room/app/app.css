@@ -1096,3 +1096,7 @@ body{font-family:'Montserrat',system-ui,sans-serif;background:var(--bg)}
 .nx-att-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .nx-att-pick .tk-btn{display:inline-flex;align-items:center;gap:6px}
 .nx-att-pick svg{width:16px;height:16px}
+.nx-type{display:flex;gap:8px;margin-top:10px}
+.nx-type[hidden]{display:none}
+.nx-type .tk-input{flex:1;min-width:0;margin:0;font-size:16px}
+.nx-type .tk-btn{flex:0 0 auto}

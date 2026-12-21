@@ -409,7 +409,7 @@
       '<div class="nx-hello"><div class="nx-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>' +
       '<h1>' + (other ? esc(S.target.name || 'Client') + '\'s<br><em>training</em>' : hello + ',<br><em>' + esc(name || 'there') + '</em>') + '</h1>' +
       '<p class="nx-quote">Stay consistent. Progress takes discipline, not perfection.</p></div></section>';
-    if (!other) h += '<div class="nx-voice" id="nxVoice"><button type="button" class="nx-voice-go" id="nxVoiceGo"><span class="nx-mic">' + ICON.mic + '</span><span><b>Tell us what you ate or your cardio</b><small>e.g. "200 g chicken and rice" or "30 minutes on the treadmill"</small></span></button><div id="nxVr" hidden></div><div id="nxVoiceOut">' + (S.vq || '') + '</div></div>';
+    if (!other) h += '<div class="nx-voice" id="nxVoice"><button type="button" class="nx-voice-go" id="nxVoiceGo"><span class="nx-mic">' + ICON.mic + '</span><span><b>Tell us what you ate or your cardio</b><small>e.g. "200 g chicken and rice" or "30 minutes on the treadmill"</small></span></button><form class="nx-type" id="nxType" autocomplete="off"><label class="sr" for="nxTypeTxt">Or type what you ate or your cardio</label><input class="tk-input" id="nxTypeTxt" maxlength="600" enterkeyhint="send" placeholder="Or type it here…"><button type="submit" class="tk-btn sm" id="nxTypeGo">Add</button></form><div id="nxVr" hidden></div><div id="nxVoiceOut">' + (S.vq || '') + '</div></div>';
     if (!other) h += '<div class="nx-voice nx-attach" id="nxPhoto"><button type="button" class="nx-voice-go" id="nxPhotoGo"><span class="nx-mic">' + NXI.clip + '</span><span><b>Attach a photo of your food, cardio or body scan</b><small>Your meal, the machine or watch screen, or your InBody sheet. We\'ll work out the numbers.</small></span></button><input type="file" id="nxPhotoFile" accept="image/*" class="sr" tabindex="-1" aria-hidden="true"><div id="nxPhotoOut">' + (S.pq || '') + '</div></div>';
     if (BR.journey) h += '<div id="tdJourney"></div>';
     h += '<div class="nx-quick"><button type="button" id="logFood">' + NXI.fork + 'Log Food</button><button type="button" id="logCardio">' + NXI.run + 'Log Cardio</button><button type="button" id="trainMuscle">' + NXI.db + 'Train a Muscle</button><button type="button" id="addProgress">' + NXI.cam + 'Add Progress</button></div>';
@@ -445,8 +445,13 @@
   var NX_MACHINE = { treadmill: 'Treadmill Run', 'incline walk': 'Incline Treadmill Walk', bike: 'Stationary Bike', 'cross trainer': 'Elliptical', rower: 'Rowing Machine', stairs: 'Stairmaster', 'assault bike': 'Assault Bike', 'ski erg': 'Ski Erg', 'outdoor run': 'Outdoor Run', walk: 'Walk' };
   var NXV = { rec: null, undo: null };
   function wireNxVoice() {
+    $('nxType').onsubmit = function (e) {
+      e.preventDefault(); var t = $('nxTypeTxt').value.trim();
+      if (t.length < 3) { toast('Type what you ate or your cardio first'); $('nxTypeTxt').focus(); return; }
+      $('nxTypeTxt').blur(); S.vq = ''; ev('tracker_home_typed'); nxVoiceSend({ text: t });
+    };
     $('nxVoiceGo').onclick = function () {
-      S.vq = ''; $('nxVoiceOut').innerHTML = ''; $('nxVoiceGo').hidden = true; $('nxVr').hidden = false;
+      S.vq = ''; $('nxVoiceOut').innerHTML = ''; $('nxVoiceGo').hidden = true; $('nxType').hidden = true; $('nxVr').hidden = false;
       NXV.rec = voiceBox($('nxVr'), { hint: 'Say what you ate (with amounts) or your cardio', example: 'e.g. 2 eggs and 1 slice of toast, then 25 minutes on the bike', onSend: nxVoiceSend });
       var go = $('nxVr').querySelector('.vr-mic'); if (go) go.click();
     };
